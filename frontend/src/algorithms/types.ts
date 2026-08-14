@@ -1,0 +1,93 @@
+/**
+ * Tipos exactos definidos en docs/06-algoritmos-busqueda.md
+ * Cada tipo de "paso" es un snapshot del estado del algoritmo en un momento.
+ * El componente visual NUNCA ejecuta el algoritmo — solo consume este arreglo.
+ */
+
+// --- Búsqueda Secuencial ---
+export interface PasoSecuencial {
+  indiceActual: number      // -1 = inicio/fin, >= 0 = índice evaluado
+  encontrado: boolean
+  mensaje: string
+  lineaPseudocodigo: number
+}
+
+// --- Búsqueda Binaria ---
+export interface PasoBinaria {
+  low: number
+  high: number
+  mid: number               // -1 = estado inicial o no hay mid aún
+  encontrado?: boolean
+  mensaje: string
+  lineaPseudocodigo: number
+}
+
+// --- Hashing: método del módulo ---
+export interface PasoHash {
+  valor: number
+  indiceCalculado: number
+  colision: boolean
+  mensaje: string
+  lineaPseudocodigo: number
+}
+
+// --- Colisión: encadenamiento ---
+export interface PasoColision {
+  indice: number
+  cadenaActual: number[]
+  valorInsertado: number
+  mensaje: string
+  lineaPseudocodigo: number
+}
+
+// --- Configuración de la estructura (paso de setup) ---
+export interface ConfigEstructura {
+  n: number
+  longitud: number          // dígitos aceptados (1→0-9, 2→10-99, etc.)
+  resolutor?: 'encadenamiento'
+}
+
+// --- Helpers de rango según longitud ---
+export function rangoSegunLongitud(longitud: number): { min: number; max: number } {
+  if (longitud === 1) return { min: 0, max: 9 }
+  const min = Math.pow(10, longitud - 1)
+  const max = Math.pow(10, longitud) - 1
+  return { min, max }
+}
+
+// --- Tipos de tema y etapa de navegación ---
+export type TemaAlgoritmo = 'secuencial' | 'binaria' | 'hashing'
+export type EtapaVista = 'config' | 'estructura' | 'operaciones'
+
+// --- Líneas de pseudocódigo por algoritmo ---
+export const PSEUDO_SECUENCIAL = [
+  { numero: 1, texto: 'i ← 0', sangria: 0 },
+  { numero: 2, texto: 'mientras i < n hacer', sangria: 0 },
+  { numero: 3, texto: '  si arr[i] = objetivo → retornar i  ✓', sangria: 1 },
+  { numero: 4, texto: '  i ← i + 1', sangria: 1 },
+  { numero: 5, texto: 'retornar −1  (no encontrado)', sangria: 0 },
+]
+
+export const PSEUDO_BINARIA = [
+  { numero: 1, texto: 'low ← 0,  high ← n − 1', sangria: 0 },
+  { numero: 2, texto: 'mientras low ≤ high hacer', sangria: 0 },
+  { numero: 3, texto: '  mid ← ⌊(low + high) / 2⌋', sangria: 1 },
+  { numero: 4, texto: '  si arr[mid] = objetivo → retornar mid  ✓', sangria: 1 },
+  { numero: 5, texto: '  si arr[mid] < objetivo → low ← mid + 1', sangria: 1 },
+  { numero: 6, texto: '  sino → high ← mid − 1', sangria: 1 },
+  { numero: 7, texto: 'retornar −1  (no encontrado)', sangria: 0 },
+]
+
+export const PSEUDO_HASH = [
+  { numero: 1, texto: 'índice ← valor mod tamaño', sangria: 0 },
+  { numero: 2, texto: 'si tabla[índice] = ∅ → insertar  ✓', sangria: 0 },
+  { numero: 3, texto: 'sino → ¡COLISIÓN!', sangria: 0 },
+  { numero: 4, texto: '  (encadenamiento) agregar al final de cadena[índice]', sangria: 1 },
+  { numero: 5, texto: 'fin', sangria: 0 },
+]
+
+export const PSEUDO_ENCADENAMIENTO = [
+  { numero: 1, texto: 'cadena ← tabla[índice]', sangria: 0 },
+  { numero: 2, texto: 'agregar valor al final de cadena', sangria: 0 },
+  { numero: 3, texto: 'tabla[índice] ← cadena  ✓', sangria: 0 },
+]

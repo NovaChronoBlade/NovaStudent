@@ -1,0 +1,276 @@
+/**
+ * ArrayVisualizer — Visualiza un arreglo con slots vacíos/ocupados.
+ * Resalta el estado del paso actual de la animación.
+ * Soporta indicadores de low/high/mid para búsqueda binaria.
+ */
+import React, { useMemo } from 'react'
+import { Box, Typography, Tooltip } from '@mui/material'
+import type { PasoSecuencial, PasoBinaria } from '../../algorithms/types'
+
+// ---------------------------------------------------------------------------
+// Tipos de estado visual por celda
+// ---------------------------------------------------------------------------
+type EstadoCelda =
+  | 'vacia'       // null, no ocupado
+  | 'ocupada'     // tiene valor, sin resaltar
+  | 'actual'      // siendo evaluado (navy)
+  | 'encontrado'  // match (teal + glow)
+  | 'descartado'  // fuera del rango activo (gris)
+  | 'low'         // límite inferior binaria (navy claro)
+  | 'high'        // límite superior binaria (navy claro)
+  | 'mid'         // punto medio binaria (navy)
+
+// ---------------------------------------------------------------------------
+// Props
+// ---------------------------------------------------------------------------
+interface ArrayVisualizerProps {
+  slots: (number | null)[]
+  tipo: 'secuencial' | 'binaria'
+  pasoActual?: PasoSecuencial | PasoBinaria
+  onSlotClick?: (idx: number, valor: number | null) => void
+}
+
+// ---------------------------------------------------------------------------
+// Tamaño dinámico de celda según n
+// ---------------------------------------------------------------------------
+function cellSize(n: number) {
+  if (n <= 8)  return { w: 60, h: 60, fs: 16, gap: 6 }
+  if (n <= 12) return { w: 52, h: 52, fs: 15, gap: 4 }
+  if (n <= 18) return { w: 44, h: 44, fs: 14, gap: 3 }
+  if (n <= 24) return { w: 36, h: 36, fs: 13, gap: 2 }
+  return        { w: 30, h: 30, fs: 11, gap: 2 }
+}
+
+// ---------------------------------------------------------------------------
+// Colores por estado (paleta docs/05-diseño-ui.md)
+// ---------------------------------------------------------------------------
+const COLORS: Record<EstadoCelda, { bg: string; text: string; border: string }> = {
+  vacia:      { bg: '#ffffff',  text: '#9AA3B2', border: '#CADCFC' },
+  ocupada:    { bg: '#F4F7FC',  text: '#20263B', border: '#CADCFC' },
+  actual:     { bg: '#1E2761',  text: '#ffffff',  border: '#1E2761' },
+  encontrado: { bg: '#00C2A8',  text: '#ffffff',  border: '#00C2A8' },
+  descartado: { bg: '#F0F0F0',  text: '#9AA3B2', border: '#e0e0e0' },
+  low:        { bg: '#E8ECF8',  text: '#1E2761',  border: '#1E2761' },
+  high:       { bg: '#E8ECF8',  text: '#1E2761',  border: '#1E2761' },
+  mid:        { bg: '#1E2761',  text: '#ffffff',  border: '#1E2761' },
+}
+
+// ---------------------------------------------------------------------------
+// Componente
+// ---------------------------------------------------------------------------
+export const ArrayVisualizer: React.FC<ArrayVisualizerProps> = ({
+  slots,
+  tipo,
+  pasoActual,
+  onSlotClick,
+}) => {
+  const n = slots.length
+  const cell = useMemo(() => cellSize(n), [n])
+
+  // Determinar el estado visual de cada celda
+  const estados: EstadoCelda[] = useMemo(() => {
+    return slots.map((val, idx) => {
+      if (val === null) return 'vacia'
+
+      if (!pasoActual) return 'ocupada'
+
+      if (tipo === 'secuencial') {
+        const paso = pasoActual as PasoSecuencial
+        if (paso.indiceActual === idx) {
+          return paso.encontrado ? 'encontrado' : 'actual'
+        }
+        if (paso.indiceActual >= 0 && idx < paso.indiceActual) return 'descartado'
+        return 'ocupada'
+      }
+
+      if (tipo === 'binaria') {
+        const paso = pasoActual as PasoBinaria
+        // Fuera del rango activo → descartado
+        if (idx < paso.low || idx > paso.high) return 'descartado'
+        // mid (puede coincidir con low o high)
+        if (paso.mid >= 0 && idx === paso.mid) {
+          return paso.encontrado ? 'encontrado' : 'mid'
+        }
+        // Marcadores de límites
+        if (idx === paso.low)  return 'low'
+        if (idx === paso.high) return 'high'
+        return 'ocupada'
+      }
+
+      return 'ocupada'
+    })
+  }, [slots, pasoActual, tipo])
+
+  // Estado vacío explícito
+  if (n === 0) {
+    return (
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          minHeight: 100,
+          border: '2px dashed',
+          borderColor: 'divider',
+          borderRadius: 2,
+          p: 3,
+        }}
+      >
+        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
+          Estructura vacía (n = 0). Configura un tamaño mayor para agregar elementos.
+        </Typography>
+      </Box>
+    )
+  }
+
+  // Indicadores de low/high/mid para binaria
+  const paso = tipo === 'binaria' ? (pasoActual as PasoBinaria | undefined) : undefined
+
+  return (
+    <Box sx={{ maxHeight: 400, overflowY: 'auto', overflowX: 'hidden', py: 2, px: 1 }}>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(auto-fill, minmax(${cell.w}px, 1fr))`,
+          gap: `${cell.gap}px`,
+        }}
+      >
+        {Array.from({ length: n }).map((_, idx) => {
+            const estado = estados[idx]
+            const val = slots[idx]
+            const c = COLORS[estado]
+            const isClickable = onSlotClick && val !== null
+
+            const tooltipTitle =
+              tipo === 'binaria' && paso
+                ? idx === paso.mid
+                  ? 'mid (punto medio evaluado)'
+                  : idx === paso.low
+                  ? 'low (límite inferior)'
+                  : idx === paso.high
+                  ? 'high (límite superior)'
+                  : ''
+                : ''
+
+            const cell_el = (
+              <Box
+                key={idx}
+                onClick={() => isClickable && onSlotClick!(idx, val)}
+                sx={{
+                  position: 'relative',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  cursor: isClickable ? 'pointer' : 'default',
+                }}
+              >
+                {/* Indicador de estado (binaria) */}
+                {tipo === 'binaria' && paso && (
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontSize: 9,
+                      fontWeight: 700,
+                      color:
+                        idx === paso.mid && paso.encontrado
+                          ? 'secondary.main'
+                          : idx === paso.mid
+                          ? 'primary.main'
+                          : idx === paso.low || idx === paso.high
+                          ? 'primary.main'
+                          : 'transparent',
+                      mb: 0.25,
+                      height: 12,
+                      lineHeight: 1,
+                    }}
+                  >
+                    {idx === paso.mid
+                      ? 'MID'
+                      : idx === paso.low && idx !== paso.high
+                      ? 'LOW'
+                      : idx === paso.high && idx !== paso.low
+                      ? 'HGH'
+                      : idx === paso.low && idx === paso.high
+                      ? 'L=H'
+                      : ''}
+                  </Typography>
+                )}
+                {tipo === 'secuencial' && (
+                  <Box sx={{ height: 12 }} />
+                )}
+
+                {/* Celda principal */}
+                <Box
+                  sx={{
+                    width: cell.w,
+                    height: cell.h,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '8px',
+                    bgcolor: c.bg,
+                    color: c.text,
+                    border: '2px solid',
+                    borderColor: c.border,
+                    fontSize: cell.fs,
+                    fontWeight: 700,
+                    fontFamily: 'var(--font-mono)',
+                    transition: 'all 0.3s cubic-bezier(0.4,0,0.2,1)',
+                    animation:
+                      estado === 'encontrado'
+                        ? 'pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)'
+                        : estado === 'actual' || estado === 'mid'
+                        ? 'pulse 1s infinite'
+                        : 'none',
+                    '@keyframes pop': {
+                      '0%': { transform: 'scale(1)' },
+                      '50%': { transform: 'scale(1.2)', boxShadow: '0 0 20px rgba(0,194,168,0.8)' },
+                      '100%': { transform: 'scale(1)' },
+                    },
+                    '@keyframes pulse': {
+                      '0%': { transform: 'scale(1)' },
+                      '50%': { transform: 'scale(1.08)', boxShadow: '0 0 15px rgba(30,39,97,0.5)' },
+                      '100%': { transform: 'scale(1)' },
+                    },
+                    boxShadow:
+                      estado === 'encontrado'
+                        ? '0 0 12px rgba(0,194,168,0.5)'
+                        : estado === 'actual' || estado === 'mid'
+                        ? '0 0 8px rgba(30,39,97,0.3)'
+                        : 'var(--shadow-sm)',
+                    '&:hover': isClickable
+                      ? { transform: 'scale(1.05)', boxShadow: 'var(--shadow-md)' }
+                      : {},
+                  }}
+                >
+                  {val !== null ? val : ''}
+                </Box>
+
+                {/* Índice */}
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontSize: 10,
+                    color: 'text.secondary',
+                    mt: 0.5,
+                    fontFamily: 'var(--font-mono)',
+                    lineHeight: 1,
+                  }}
+                >
+                  {idx}
+                </Typography>
+              </Box>
+            )
+
+            return tooltipTitle ? (
+              <Tooltip key={idx} title={tooltipTitle} placement="top" arrow>
+                {cell_el}
+              </Tooltip>
+            ) : (
+              <React.Fragment key={idx}>{cell_el}</React.Fragment>
+            )
+          })}
+      </Box>
+    </Box>
+  )
+}

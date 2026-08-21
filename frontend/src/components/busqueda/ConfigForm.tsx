@@ -3,7 +3,7 @@
  * Usa react-hook-form + zod según docs/06-algoritmos-busqueda.md §Configuración.
  */
 import React from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
@@ -68,6 +68,7 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar, onAyu
     register,
     handleSubmit,
     watch,
+    control,
     formState: { errors },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } = useForm<FormData>({
@@ -188,42 +189,56 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar, onAyu
               {esHash && (
                 <>
                   {/* Función Hash */}
-                  <FormControl fullWidth error={!!errors.funcionHash}>
-                    <InputLabel id="hash-func-label">Función Hash *</InputLabel>
-                    <Select
-                      labelId="hash-func-label"
-                      label="Función Hash *"
-                      defaultValue="mod"
-                      {...register('funcionHash')}
-                    >
-                      <MenuItem value="mod">Función Hash Mod (Módulo: valor % N)</MenuItem>
-                      <MenuItem value="cuadrado">Función Cuadrado (Centro al Cuadrado / Mid-Square)</MenuItem>
-                      <MenuItem value="plegamiento">Plegamiento (Folding: suma de bloques)</MenuItem>
-                      <MenuItem value="truncamiento">Truncamiento (Truncation: selección de dígitos)</MenuItem>
-                    </Select>
-                    <FormHelperText>
-                      {errors.funcionHash?.message || 'Método matemático para generar la dirección base.'}
-                    </FormHelperText>
-                  </FormControl>
+                  <Controller
+                    name="funcionHash"
+                    control={control}
+                    defaultValue="mod"
+                    render={({ field }) => (
+                      <FormControl fullWidth error={!!errors.funcionHash}>
+                        <InputLabel id="hash-func-label">Función Hash *</InputLabel>
+                        <Select
+                          {...field}
+                          labelId="hash-func-label"
+                          label="Función Hash *"
+                          value={field.value || 'mod'}
+                        >
+                          <MenuItem value="mod">Función Hash Mod (Módulo: valor % N)</MenuItem>
+                          <MenuItem value="cuadrado">Función Cuadrado (Centro al Cuadrado / Mid-Square)</MenuItem>
+                          <MenuItem value="plegamiento">Plegamiento (Folding: suma de bloques)</MenuItem>
+                          <MenuItem value="truncamiento">Truncamiento (Truncation: selección de dígitos)</MenuItem>
+                        </Select>
+                        <FormHelperText>
+                          {errors.funcionHash?.message || 'Método matemático para generar la dirección base.'}
+                        </FormHelperText>
+                      </FormControl>
+                    )}
+                  />
 
                   {/* Resolutor de colisiones */}
-                  <FormControl fullWidth error={!!errors.resolutor}>
-                    <InputLabel id="resolutor-label">Solución de Colisiones *</InputLabel>
-                    <Select
-                      labelId="resolutor-label"
-                      label="Solución de Colisiones *"
-                      defaultValue="anidados"
-                      {...register('resolutor')}
-                    >
-                      <MenuItem value="anidados">Arreglos Anidados (Encadenamiento / Chaining)</MenuItem>
-                      <MenuItem value="lineal">Prueba Lineal (Linear Probing: +1, +2, +3...)</MenuItem>
-                      <MenuItem value="cuadratica">Prueba Cuadrática (Quadratic Probing: +1², +2², +3²...)</MenuItem>
-                      <MenuItem value="doble">Doble Función Hash (Double Hashing: salto h2)</MenuItem>
-                    </Select>
-                    <FormHelperText>
-                      {errors.resolutor?.message || 'Estrategia para resolver direcciones ocupadas.'}
-                    </FormHelperText>
-                  </FormControl>
+                  <Controller
+                    name="resolutor"
+                    control={control}
+                    defaultValue="anidados"
+                    render={({ field }) => (
+                      <FormControl fullWidth error={!!errors.resolutor}>
+                        <InputLabel id="resolutor-label">Solución de Colisiones *</InputLabel>
+                        <Select
+                          {...field}
+                          labelId="resolutor-label"
+                          label="Solución de Colisiones *"
+                          value={field.value || 'anidados'}
+                        >
+                          <MenuItem value="anidados">Arreglos Anidados (Encadenamiento / Chaining)</MenuItem>
+                          <MenuItem value="lineal">Prueba Lineal (Linear Probing: +1, +2, +3...)</MenuItem>
+                          <MenuItem value="cuadratica">Prueba Cuadrática (Quadratic Probing: +1², +2², +3²...)</MenuItem>
+                          <MenuItem value="doble">Doble Función Hash (Double Hashing: salto h2)</MenuItem>
+                        </Select>
+                        <FormHelperText>
+                          {errors.resolutor?.message || 'Estrategia para resolver direcciones ocupadas.'}
+                        </FormHelperText>
+                      </FormControl>
+                    )}
+                  />
                 </>
               )}
 

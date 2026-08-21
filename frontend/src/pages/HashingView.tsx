@@ -94,6 +94,13 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
     const resol = config.resolutor || 'anidados'
     const len = config.longitud || 2
 
+    // Verificar si la tabla está llena en Direccionamiento Abierto
+    const totalValores = tabla.reduce((acc, c) => acc + c.length, 0)
+    if (resol !== 'anidados' && totalValores >= config.n) {
+      showSnack(`La tabla está completamente llena (${config.n}/${config.n} slots ocupados). En Direccionamiento Abierto no se pueden insertar más elementos.`, 'error')
+      return
+    }
+
     // Generar pasos hash
     const pasos = generarPasosInsertHash(tabla, valor, fHash, resol, len)
     const ultimo = pasos[pasos.length - 1]
@@ -121,7 +128,7 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
     const totalActual = tabla.reduce((acc, c) => acc + c.length, 0)
     const libres = config.n - totalActual
     if (libres <= 0) {
-      showSnack('La tabla ya tiene suficientes valores insertados.', 'warning')
+      showSnack('La tabla ya está completamente llena.', 'warning')
       return
     }
     const fHash = config.funcionHash || 'mod'

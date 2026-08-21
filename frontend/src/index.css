@@ -190,3 +190,16 @@ button:active {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-text-muted);
 }
+
+/* Animaciones Globales de Búsqueda */
+@keyframes pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.2); box-shadow: 0 0 20px rgba(0, 194, 168, 0.8); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.08); box-shadow: 0 0 15px rgba(30, 39, 97, 0.5); }
+  100% { transform: scale(1); }
+}

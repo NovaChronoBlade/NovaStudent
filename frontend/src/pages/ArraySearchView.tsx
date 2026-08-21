@@ -35,10 +35,6 @@ import {
   editarEnArreglo,
   generarAleatorios,
 } from '../algorithms/busqueda'
-import { useSimulation } from '../components/shared/useSimulation'
-import { SimulationControls } from '../components/shared/SimulationControls'
-import { CodePanel } from '../components/shared/CodePanel'
-import { PSEUDO_SECUENCIAL, PSEUDO_BINARIA } from '../algorithms/types'
 
 // ---------------------------------------------------------------------------
 // Props
@@ -62,17 +58,14 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
   // Advertencias persistentes
   const [warnDesordenado, setWarnDesordenado] = useState(false)
   const [warnDuplicados, setWarnDuplicados] = useState(false)
-  // Simulación de búsqueda (dentro del visualizador, gobernada desde OperationsPanel)
-  const [pasosBusqueda, setPasosBusqueda] = useState<(PasoSecuencial | PasoBinaria)[]>([])
-  const sim = useSimulation(Math.max(pasosBusqueda.length, 1), 1000)
-  const pasoActual = pasosBusqueda[sim.indice] ?? undefined
+  // Paso actual de simulación enviado desde OperationsPanel
+  const [pasoActual, setPasoActual] = useState<PasoSecuencial | PasoBinaria | undefined>()
 
   const closeSnack = () => setSnackbar(s => ({ ...s, open: false }))
   const showSnack = (msg: string, sev: AlertColor = 'error') =>
     setSnackbar({ open: true, msg, sev })
 
   const titulo = tipo === 'secuencial' ? 'Búsqueda Secuencial' : 'Búsqueda Binaria'
-  const pseudocodigo = tipo === 'secuencial' ? PSEUDO_SECUENCIAL : PSEUDO_BINARIA
 
   // ---------------------------------------------------------------------------
   // Handlers
@@ -81,7 +74,7 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
     setConfig(cfg)
     setSlots(Array(cfg.n).fill(null))
     setEtapa('estructura')
-    setPasosBusqueda([])
+    setPasoActual(undefined)
     setWarnDesordenado(false)
     setWarnDuplicados(false)
   }
@@ -112,8 +105,7 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
     const newSlots = insertarOrdenado(slots, valor)
     setSlots(newSlots)
     checkAdvertencias(newSlots)
-    setPasosBusqueda([])
-    sim.reiniciar()
+    setPasoActual(undefined)
   }
 
   const handleLlenarAleatorio = () => {
@@ -131,8 +123,7 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
     }
     setSlots(newSlots)
     checkAdvertencias(newSlots)
-    setPasosBusqueda([])
-    sim.reiniciar()
+    setPasoActual(undefined)
     showSnack(`Se insertaron ${nuevos.length} valores aleatorios.`, 'success')
   }
 
@@ -158,16 +149,14 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
     const newSlots = editarEnArreglo(slots, viejo, nuevo)
     setSlots(newSlots)
     checkAdvertencias(newSlots)
-    setPasosBusqueda([])
-    sim.reiniciar()
+    setPasoActual(undefined)
   }
 
   const handleEliminarArray = (valor: number) => {
     const newSlots = eliminarDelArreglo(slots, valor)
     setSlots(newSlots)
     checkAdvertencias(newSlots)
-    setPasosBusqueda([])
-    sim.reiniciar()
+    setPasoActual(undefined)
   }
 
   const handleLimpiarTodo = () => {
@@ -175,8 +164,7 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
     setSlots(Array(config.n).fill(null))
     setWarnDuplicados(false)
     setWarnDesordenado(false)
-    setPasosBusqueda([])
-    sim.reiniciar()
+    setPasoActual(undefined)
     showSnack('Se ha limpiado toda la estructura.', 'success')
   }
 
@@ -194,8 +182,7 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
     setConfig(cfg)
     setSlots(sl)
     setEtapa('estructura')
-    setPasosBusqueda([])
-    sim.reiniciar()
+    setPasoActual(undefined)
     showSnack('Estado recuperado.', 'success')
   }
 
@@ -299,13 +286,13 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
 
         {/* Info: config */}
         <Stack sx={{ flexDirection: 'row', gap: 1, mb: 2, flexWrap: 'wrap' }}>
-          <Typography variant="caption" sx={{ bgcolor: 'rgba(30,39,97,0.07)', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)' }}>
+          <Typography variant="caption" sx={{ bgcolor: 'action.selected', color: 'text.primary', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)' }}>
             n = {config?.n}
           </Typography>
-          <Typography variant="caption" sx={{ bgcolor: 'rgba(30,39,97,0.07)', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)' }}>
+          <Typography variant="caption" sx={{ bgcolor: 'action.selected', color: 'text.primary', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)' }}>
             longitud = {config?.longitud} dígito(s)
           </Typography>
-          <Typography variant="caption" sx={{ bgcolor: 'rgba(0,194,168,0.1)', color: 'secondary.main', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+          <Typography variant="caption" sx={{ bgcolor: 'rgba(0,194,168,0.15)', color: 'secondary.main', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
             {valoresExistentes.length} / {config?.n} ocupados
           </Typography>
         </Stack>
@@ -322,43 +309,8 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
                 <ArrayVisualizer
                   slots={slots}
                   tipo={tipo}
-                  pasoActual={pasosBusqueda.length > 0 ? pasoActual : undefined}
+                  pasoActual={pasoActual}
                 />
-
-                {/* Controles de la animación de búsqueda (si hay) */}
-                {pasosBusqueda.length > 0 && (
-                  <Box sx={{ mt: 2 }}>
-                    <Box
-                      sx={{
-                        borderLeft: '4px solid',
-                        borderColor: 'secondary.main',
-                        bgcolor: 'rgba(0,194,168,0.05)',
-                        px: 2, py: 1.5, borderRadius: '0 8px 8px 0', mb: 2, minHeight: 44,
-                        display: 'flex', alignItems: 'center',
-                      }}
-                    >
-                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                        {pasoActual && 'mensaje' in pasoActual ? pasoActual.mensaje : ''}
-                      </Typography>
-                    </Box>
-                    <SimulationControls
-                      indice={sim.indice}
-                      maxPasos={pasosBusqueda.length}
-                      reproduciendo={sim.reproduciendo}
-                      velocidad={sim.velocidad}
-                      onSetIndice={sim.setIndice}
-                      onSetReproduciendo={sim.setReproduciendo}
-                      onSetVelocidad={sim.setVelocidad}
-                    />
-                    <Box sx={{ mt: 2 }}>
-                      <CodePanel
-                        titulo={titulo}
-                        lineas={pseudocodigo}
-                        lineaActiva={pasoActual && 'lineaPseudocodigo' in pasoActual ? pasoActual.lineaPseudocodigo : undefined}
-                      />
-                    </Box>
-                  </Box>
-                )}
               </CardContent>
             </Card>
 
@@ -390,6 +342,7 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
                     onEditarArray={handleEditarArray}
                     onEliminarArray={handleEliminarArray}
                     onLimpiarTodo={handleLimpiarTodo}
+                    onPasoChange={(p) => setPasoActual(p as PasoSecuencial | PasoBinaria | undefined)}
                   />
                 </CardContent>
               </Card>

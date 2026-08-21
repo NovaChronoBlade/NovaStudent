@@ -83,20 +83,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
                     <SearchIcon sx={{ fontSize: 32 }} />
                   </Box>
                   <Typography variant="h5" color="primary.main" sx={{ fontWeight: 700 }}>
-                    Módulo de Búsqueda
+                    Búsquedas Internas
                   </Typography>
                 </Stack>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  Visualiza el funcionamiento de los algoritmos de Búsqueda Secuencial, Búsqueda Binaria y Hashing por Módulo con colisiones (encadenamiento).
+                  Visualización interactiva de Búsqueda Lineal, Búsqueda Binaria y Transformación de Claves (Funciones Hash: Mod, Cuadrado, Plegamiento, Truncamiento; y Colisiones: Prueba Lineal, Cuadrática, Doble Hash y Arreglos Anidados).
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                  ✓ Validaciones automáticas (rango N 1-30)
+                  ✓ Búsqueda Lineal y Binaria
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                  ✓ Control de ordenamiento y duplicados
+                  ✓ Hashing / Transformación de Claves
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                  ✓ Traza de pseudocódigo en tiempo real
+                  ✓ Solución de colisiones y pseudocódigo
                 </Typography>
               </CardContent>
             </CardActionArea>

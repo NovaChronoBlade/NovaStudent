@@ -67,7 +67,7 @@ export const HelpDialog: React.FC<HelpDialogProps> = ({
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <HelpOutlinedIcon />
           <Typography variant="h6" sx={{ fontFamily: 'var(--font-title)', color: '#fff', fontWeight: 700 }}>
-            Ayuda — Algoritmos de Búsqueda
+            Teoría — Búsquedas Internas
           </Typography>
         </Box>
         <IconButton onClick={onClose} size="small" sx={{ color: '#fff' }}>
@@ -83,9 +83,9 @@ export const HelpDialog: React.FC<HelpDialogProps> = ({
         textColor="primary"
         indicatorColor="secondary"
       >
-        <Tab value="secuencial" label="Secuencial" />
-        <Tab value="binaria"    label="Binaria" />
-        <Tab value="hashing"    label="Hashing" />
+        <Tab value="secuencial" label="Búsqueda Lineal" />
+        <Tab value="binaria"    label="Búsqueda Binaria" />
+        <Tab value="hashing"    label="Transformación de Claves" />
       </Tabs>
 
       <DialogContent dividers sx={{ p: 0 }}>

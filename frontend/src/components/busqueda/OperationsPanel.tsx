@@ -53,6 +53,7 @@ interface OperationsPanelProps {
   onEditarHash?: (viejo: number, nuevo: number) => void
   onEliminarHash?: (valor: number) => void
   onLimpiarTodo?: () => void
+  onPasoChange?: (paso: PasoSecuencial | PasoBinaria | PasoHash | undefined) => void
 }
 
 type TabOp = 'buscar' | 'editar' | 'eliminar'
@@ -74,6 +75,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   onEditarHash,
   onEliminarHash,
   onLimpiarTodo,
+  onPasoChange,
 }) => {
   const [tabOp, setTabOp] = useState<TabOp>('buscar')
   const [snackbar, setSnackbar] = useState<{ open: boolean; msg: string; sev: AlertColor }>({
@@ -94,6 +96,14 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   const [busquedaActiva, setBusquedaActiva] = useState(false)
   const sim = useSimulation(pasosBusqueda.length || 1, 1000)
   const pasoActualBusqueda = pasosBusqueda[sim.indice]
+
+  React.useEffect(() => {
+    if (busquedaActiva && pasosBusqueda.length > 0) {
+      onPasoChange?.(pasoActualBusqueda)
+    } else {
+      onPasoChange?.(undefined)
+    }
+  }, [busquedaActiva, pasosBusqueda, sim.indice, pasoActualBusqueda, onPasoChange])
 
   const { min: vMin, max: vMax } = rangoSegunLongitud(config.longitud)
 

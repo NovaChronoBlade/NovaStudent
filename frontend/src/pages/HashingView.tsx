@@ -249,16 +249,16 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
 
         {/* Métricas rápidas */}
         <Stack sx={{ flexDirection: 'row', gap: 1, mb: 2, flexWrap: 'wrap' }}>
-          <Typography variant="caption" sx={{ bgcolor: 'rgba(30,39,97,0.07)', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)' }}>
+          <Typography variant="caption" sx={{ bgcolor: 'action.selected', color: 'text.primary', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)' }}>
             tamaño = {config?.n}
           </Typography>
-          <Typography variant="caption" sx={{ bgcolor: 'rgba(30,39,97,0.07)', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)' }}>
+          <Typography variant="caption" sx={{ bgcolor: 'action.selected', color: 'text.primary', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)' }}>
             longitud = {config?.longitud}d
           </Typography>
-          <Typography variant="caption" sx={{ bgcolor: 'rgba(0,194,168,0.1)', color: 'secondary.main', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+          <Typography variant="caption" sx={{ bgcolor: 'rgba(0,194,168,0.15)', color: 'secondary.main', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
             λ = {factorCarga} ({totalValores} valores)
           </Typography>
-          <Typography variant="caption" sx={{ bgcolor: 'rgba(30,39,97,0.07)', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)' }}>
+          <Typography variant="caption" sx={{ bgcolor: 'action.selected', color: 'text.primary', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)' }}>
             encadenamiento
           </Typography>
         </Stack>
@@ -304,6 +304,7 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
                     onEditarHash={handleEditarHash}
                     onEliminarHash={handleEliminarHash}
                     onLimpiarTodo={handleLimpiarTodo}
+                    onPasoChange={(p) => setPasoHash(p as PasoHash | undefined)}
                   />
                 </CardContent>
               </Card>

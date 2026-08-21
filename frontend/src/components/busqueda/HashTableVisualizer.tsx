@@ -43,7 +43,7 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
 
   const indiceActivo = pasoActual?.indiceCalculado ?? indiceResaltado ?? -1
   const esColision   = pasoActual?.colision ?? false
-  const esEncontrado = pasoActual && pasoActual.mensaje.includes('✓')
+  const esEncontrado = Boolean(pasoActual && pasoActual.mensaje.includes('✓'))
 
   // Para tablas grandes (n > 20), usar 2 columnas
   const usarColumnas = n > 16
@@ -75,7 +75,7 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
               ? 'rgba(245,166,35,0.08)'
               : esEncontrado
               ? 'rgba(0,194,168,0.08)'
-              : 'rgba(30,39,97,0.06)'
+              : 'rgba(245,166,35,0.08)'
             : 'background.paper',
           transition: 'all 0.3s ease',
           boxShadow: esActivo ? 'var(--shadow-sm)' : 'none',
@@ -95,9 +95,9 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
                 ? '#F5A623'
                 : esEncontrado
                 ? 'secondary.main'
-                : 'primary.main'
-              : 'rgba(30,39,97,0.08)',
-            color: esActivo ? '#fff' : 'primary.main',
+                : '#F5A623'
+              : 'action.selected',
+            color: esActivo ? '#fff' : 'text.primary',
             fontWeight: 700,
             fontSize: 13,
             fontFamily: 'var(--font-mono)',
@@ -130,8 +130,9 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
         ) : (
           <Stack sx={{ flexDirection: 'row', gap: 0.5, flexWrap: 'wrap' }}>
             {cadena.map((val, vi) => {
-              const esNuevo =
-                esActivo && pasoActual && val === pasoActual.valor && vi === cadena.length - 1
+                  const esValorActivo = esActivo && val === pasoActual?.valor
+              const esNuevo = esValorActivo && vi === cadena.length - 1 && !esEncontrado
+
               return (
                 <Chip
                   key={vi}
@@ -141,34 +142,24 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
                     fontFamily: 'var(--font-mono)',
                     fontWeight: 700,
                     fontSize: 12,
-                    bgcolor: esNuevo
+                    bgcolor: esEncontrado && esValorActivo
                       ? 'secondary.main'
-                      : esActivo && esEncontrado && val === pasoActual?.valor
-                      ? 'secondary.main'
-                      : 'rgba(30,39,97,0.1)',
+                      : esNuevo
+                      ? '#F5A623'
+                      : 'action.hover',
                     color: esNuevo || (esActivo && esEncontrado && val === pasoActual?.valor)
                       ? '#fff'
-                      : 'primary.main',
+                      : 'text.primary',
                     border: '1px solid',
-                    borderColor: esNuevo ? 'secondary.main' : 'transparent',
+                    borderColor: esEncontrado && esValorActivo ? 'secondary.main' : esNuevo ? '#F5A623' : 'transparent',
                     animation:
-                      esActivo && esEncontrado && val === pasoActual?.valor
+                      esEncontrado && esValorActivo
                         ? 'pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)'
-                        : esActivo && val === pasoActual?.valor
+                        : esValorActivo
                         ? 'pulse 1s infinite'
                         : esNuevo
-                        ? 'pop 0.5s ease'
+                        ? 'pulse 1s infinite'
                         : 'none',
-                    '@keyframes pop': {
-                      '0%': { transform: 'scale(1)' },
-                      '50%': { transform: 'scale(1.2)', boxShadow: '0 0 15px rgba(0,194,168,0.7)' },
-                      '100%': { transform: 'scale(1)' },
-                    },
-                    '@keyframes pulse': {
-                      '0%': { transform: 'scale(1)' },
-                      '50%': { transform: 'scale(1.1)', boxShadow: '0 0 10px rgba(30,39,97,0.4)' },
-                      '100%': { transform: 'scale(1)' },
-                    },
                   }}
                 />
               )

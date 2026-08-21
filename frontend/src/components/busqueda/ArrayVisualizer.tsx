@@ -13,7 +13,8 @@ import type { PasoSecuencial, PasoBinaria } from '../../algorithms/types'
 type EstadoCelda =
   | 'vacia'       // null, no ocupado
   | 'ocupada'     // tiene valor, sin resaltar
-  | 'actual'      // siendo evaluado (navy)
+  | 'revisando'   // valor activo en comparación (amarillo/pulse)
+  | 'actual'      // valor activo de la estructura (navy)
   | 'encontrado'  // match (teal + glow)
   | 'descartado'  // fuera del rango activo (gris)
   | 'low'         // límite inferior binaria (navy claro)
@@ -47,6 +48,7 @@ function cellSize(n: number) {
 const COLORS: Record<EstadoCelda, { bg: string; text: string; border: string }> = {
   vacia:      { bg: '#ffffff',  text: '#9AA3B2', border: '#CADCFC' },
   ocupada:    { bg: '#F4F7FC',  text: '#20263B', border: '#CADCFC' },
+  revisando:  { bg: '#FDE9C8',  text: '#8A5A00', border: '#F5A623' },
   actual:     { bg: '#1E2761',  text: '#ffffff',  border: '#1E2761' },
   encontrado: { bg: '#00C2A8',  text: '#ffffff',  border: '#00C2A8' },
   descartado: { bg: '#F0F0F0',  text: '#9AA3B2', border: '#e0e0e0' },
@@ -77,7 +79,7 @@ export const ArrayVisualizer: React.FC<ArrayVisualizerProps> = ({
       if (tipo === 'secuencial') {
         const paso = pasoActual as PasoSecuencial
         if (paso.indiceActual === idx) {
-          return paso.encontrado ? 'encontrado' : 'actual'
+          return paso.encontrado ? 'encontrado' : 'revisando'
         }
         if (paso.indiceActual >= 0 && idx < paso.indiceActual) return 'descartado'
         return 'ocupada'
@@ -89,7 +91,7 @@ export const ArrayVisualizer: React.FC<ArrayVisualizerProps> = ({
         if (idx < paso.low || idx > paso.high) return 'descartado'
         // mid (puede coincidir con low o high)
         if (paso.mid >= 0 && idx === paso.mid) {
-          return paso.encontrado ? 'encontrado' : 'mid'
+          return paso.encontrado ? 'encontrado' : 'revisando'
         }
         // Marcadores de límites
         if (idx === paso.low)  return 'low'
@@ -219,22 +221,14 @@ export const ArrayVisualizer: React.FC<ArrayVisualizerProps> = ({
                     animation:
                       estado === 'encontrado'
                         ? 'pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)'
-                        : estado === 'actual' || estado === 'mid'
+                        : estado === 'revisando' || estado === 'actual' || estado === 'mid'
                         ? 'pulse 1s infinite'
                         : 'none',
-                    '@keyframes pop': {
-                      '0%': { transform: 'scale(1)' },
-                      '50%': { transform: 'scale(1.2)', boxShadow: '0 0 20px rgba(0,194,168,0.8)' },
-                      '100%': { transform: 'scale(1)' },
-                    },
-                    '@keyframes pulse': {
-                      '0%': { transform: 'scale(1)' },
-                      '50%': { transform: 'scale(1.08)', boxShadow: '0 0 15px rgba(30,39,97,0.5)' },
-                      '100%': { transform: 'scale(1)' },
-                    },
                     boxShadow:
                       estado === 'encontrado'
                         ? '0 0 12px rgba(0,194,168,0.5)'
+                        : estado === 'revisando'
+                        ? '0 0 10px rgba(245,166,35,0.45)'
                         : estado === 'actual' || estado === 'mid'
                         ? '0 0 8px rgba(30,39,97,0.3)'
                         : 'var(--shadow-sm)',

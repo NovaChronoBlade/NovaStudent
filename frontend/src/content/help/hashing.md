@@ -1,91 +1,65 @@
-# Hashing con encadenamiento
+# Búsquedas Internas — Transformación de Claves (Hashing)
 
-El hashing usa una función matemática para convertir un valor en una posición dentro de una tabla. Así, en lugar de recorrer el arreglo completo, se calcula directamente dónde podría estar el dato.
+El **Hashing** (o Transformación de Claves) es una técnica de búsqueda interna que transforma una clave directamente en una dirección o índice de tabla mediante una función matemática, permitiendo búsquedas en tiempo promedio $O(1)$.
 
-## ¿Cuándo se usa?
+---
 
-- Se hacen muchas inserciones, búsquedas y eliminaciones.
-- No es necesario mantener un orden específico.
-- Se conoce aproximadamente el tamaño total de la tabla.
+## 1. Funciones Hash (Generación de Índices)
 
-## Función hash
+Son los métodos matemáticos para transformar la clave original en una dirección válida dentro del rango $[0, N-1]$:
 
-```text
-indice = valor mod tamaño_tabla
-```
+### a) Función Hash Mod (Módulo / División)
+- **Fórmula:** `h(k) = k mod N`
+- **Descripción:** Toma el residuo de dividir la clave `k` entre el tamaño de la tabla `N` (preferiblemente un número primo).
+- **Uso:** Es el método más simple y utilizado.
 
-Esto permite ubicar rápidamente el contenedor asociado al valor.
+### b) Función Cuadrado (Centro al Cuadrado / Mid-Square)
+- **Descripción:** Eleva la clave al cuadrado ($k^2$) y extrae los dígitos centrales que corresponden al tamaño de la dirección requerida.
+- **Ventaja:** Todos los dígitos de la clave contribuyen al resultado.
 
-## Colisiones y encadenamiento
+### c) Plegamiento (Folding)
+- **Descripción:** Divide la clave en bloques del mismo número de dígitos que la dirección objetivo y suma dichos bloques (ignorando los acarreos finales).
+- **Uso:** Útil para claves muy largas como cédulas o códigos de barras.
 
-Cuando dos valores producen el mismo índice, aparece una colisión. Una solución común es encadenar los elementos dentro de la misma posición.
+### d) Truncamiento (Truncation)
+- **Descripción:** Selecciona directamente ciertos dígitos específicos de la clave (por ejemplo, el 1.º, 3.º y 5.º dígito) para formar el índice final.
+- **Ventaja:** Muy rápido de computar, aunque sensible a patrones repetitivos.
 
-```text
-tabla[4] -> [12, 56, 88]
-```
+---
 
-En este caso, todos esos valores comparten la misma posición y se almacenan en una lista o cadena.
+## 2. Solución de Colisiones
 
-## Ejemplo visual
+Una colisión ocurre cuando dos claves distintas $k_1 \neq k_2$ producen la misma dirección hash $h(k_1) = h(k_2)$. Para resolverla se emplean dos grandes estrategias:
 
-```text
-Tamaño de la tabla: 7
+### Categoría A: Direccionamiento Abierto (Open Addressing)
+Búsca una posición libre alternativa dentro del mismo arreglo:
 
-valor 14 -> 14 mod 7 = 0
-valor 21 -> 21 mod 7 = 0
-valor 35 -> 35 mod 7 = 0
+1. **Prueba Lineal (Linear Probing):**
+   - Evalúa $(h(k) + i) \bmod N$ para $i = 1, 2, 3...$
+   - Recorre la tabla celda por celda consecutiva hasta hallar un espacio libre.
+   - *Riesgo:* Agrupamiento primario (clusters).
 
-tabla:
-0 -> [14, 21, 35]
-1 -> []
-2 -> []
-3 -> []
-4 -> []
-5 -> []
-6 -> []
-```
+2. **Prueba Cuadrática (Quadratic Probing):**
+   - Evalúa $(h(k) + i^2) \bmod N$ para $i = 1, 2, 3...$
+   - Da saltos cuadráticos ($+1, +4, +9...$) para reducir el agrupamiento.
 
-## Señales visuales en la simulación
+3. **Doble Función Hash (Double Hashing):**
+   - Evalúa $(h_1(k) + i \cdot h_2(k)) \bmod N$
+   - Emplea una segunda función hash $h_2(k)$ para determinar el tamaño del salto.
 
-- Cada valor calcula un índice hash.
-- Si hay colisión, la celda muestra la cadena acumulada.
-- El índice se resalta para mostrar la posición exacta.
-- La comparación se realiza dentro del bucket o cadena asociada.
+### Categoría B: Encadenamiento Directo (Direct Chaining)
 
-## Complejidad
+4. **Arreglos Anidados / Encadenamiento (Chaining):**
+   - Cada celda de la tabla apunta a un arreglo anidado o lista enlazada donde se guardan todas las claves que colisionan en esa posición.
+   - *Ventaja:* La tabla nunca se llena por completo y soporta múltiples elementos por slot.
 
-| Operación | Tiempo promedio | Peor caso |
-|-----------|-----------------|-----------|
-| Insertar | O(1) | O(n) |
-| Buscar | O(1) | O(n) |
-| Eliminar | O(1) | O(n) |
-| Espacio | O(n) | O(n) |
+---
 
-> El peor caso aparece cuando muchas claves generan la misma posición y la tabla se vuelve muy colisionada.
+## Comparativa de Complejidad
 
-## Factor de carga
+| Método | Búsqueda Promedio | Peor Caso | Requiere Arreglo Ordenado |
+|--------|------------------|-----------|---------------------------|
+| Búsqueda Lineal | $O(n)$ | $O(n)$ | ❌ No |
+| Búsqueda Binaria | $O(\log n)$ | $O(\log n)$ | ✅ Sí |
+| **Hashing (Transformación)** | $O(1)$ | $O(n)$ | ❌ No |
 
-El rendimiento depende del factor de carga:
-
-```text
-λ = número_de_elementos / tamaño_de_la_tabla
-```
-
-- λ bajo: mejor rendimiento.
-- λ alto: más colisiones y menor velocidad.
-
-## Ventajas
-
-✅ Búsquedas casi inmediatas en promedio.
-✅ Muy útil para sistemas con muchas consultas.
-✅ No requiere ordenar los datos.
-
-## Desventajas
-
-❌ El peor caso puede degradarse a O(n).
-❌ Requiere más memoria que un arreglo simple.
-❌ No es apropiado para buscar rangos o ordenar elementos automáticamente.
-
-## Regla práctica
-
-Cuando la prioridad es velocidad en acceso aleatorio y necesitas insertar, buscar y eliminar con frecuencia, el hashing suele ser la mejor opción.

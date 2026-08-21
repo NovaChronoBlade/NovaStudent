@@ -30,16 +30,18 @@ const TEMAS: {
   titulo: string
   subtitulo: string
   descripcion: string
+  detalles?: string[]
   complejidad: string
   icon: React.ReactNode
   color: string
 }[] = [
   {
     id: 'secuencial',
-    titulo: 'Búsqueda Secuencial',
-    subtitulo: 'Linear Search',
+    titulo: 'Búsqueda Lineal',
+    subtitulo: 'Linear / Sequential Search',
     descripcion:
-      'Recorre el arreglo elemento por elemento. No requiere orden. Ideal para colecciones pequeñas o datos no ordenados.',
+      'Recorre el arreglo elemento por elemento desde el inicio hasta encontrar la clave o agotar la lista.',
+    detalles: ['No requiere arreglo ordenado', 'Acceso secuencial paso a paso'],
     complejidad: 'O(n)',
     icon: <LinearScaleIcon sx={{ fontSize: 36 }} />,
     color: '#1E2761',
@@ -49,17 +51,22 @@ const TEMAS: {
     titulo: 'Búsqueda Binaria',
     subtitulo: 'Binary Search',
     descripcion:
-      'Divide el espacio de búsqueda a la mitad en cada paso. Requiere arreglo ordenado. Extremadamente eficiente.',
+      'Divide el espacio de búsqueda a la mitad en cada paso mediante punteros low, high y mid.',
+    detalles: ['Requiere arreglo previamente ordenado', 'Reducción logarítmica de la zona'],
     complejidad: 'O(log n)',
     icon: <SplitscreenIcon sx={{ fontSize: 36 }} />,
     color: '#00C2A8',
   },
   {
     id: 'hashing',
-    titulo: 'Hashing — Módulo',
-    subtitulo: 'Hash Table + Chaining',
+    titulo: 'Transformación de Claves',
+    subtitulo: 'Hashing & Resolución de Colisiones',
     descripcion:
-      'Calcula la posición con valor mod tamaño. Resuelve colisiones por encadenamiento. Búsquedas O(1) en promedio.',
+      'Transforma directamente la clave en una posición de la tabla usando funciones matemáticas.',
+    detalles: [
+      'Funciones: Hash Mod, Cuadrado, Plegamiento, Truncamiento',
+      'Colisiones: Prueba Lineal, Cuadrática, Doble Hash, Arreglos Anidados',
+    ],
     complejidad: 'O(1) prom.',
     icon: <TagIcon sx={{ fontSize: 36 }} />,
     color: '#141A47',
@@ -79,10 +86,10 @@ export const SearchThemeSelector: React.FC<SearchThemeSelectorProps> = ({
             variant="h4"
             sx={{ fontFamily: 'var(--font-title)', color: 'primary.main', mb: 0.5 }}
           >
-            Módulo de Búsqueda
+            Búsquedas Internas
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Selecciona un algoritmo para configurar, visualizar y experimentar paso a paso.
+            Algoritmos sobre memoria principal: Búsqueda Lineal, Búsqueda Binaria y Transformación de Claves (Hashing).
           </Typography>
         </Box>
         <Button
@@ -92,7 +99,7 @@ export const SearchThemeSelector: React.FC<SearchThemeSelectorProps> = ({
           onClick={onAyuda}
           sx={{ textTransform: 'none', mt: 0.5 }}
         >
-          Teoría
+          Teoría Completa
         </Button>
       </Stack>
 
@@ -154,9 +161,19 @@ export const SearchThemeSelector: React.FC<SearchThemeSelectorProps> = ({
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5, fontStyle: 'italic' }}>
                   {tema.subtitulo}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                   {tema.descripcion}
                 </Typography>
+
+                {tema.detalles && (
+                  <Stack spacing={0.5} sx={{ pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
+                    {tema.detalles.map((det, idx) => (
+                      <Typography key={idx} variant="caption" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        • {det}
+                      </Typography>
+                    ))}
+                  </Stack>
+                )}
               </CardContent>
             </CardActionArea>
 

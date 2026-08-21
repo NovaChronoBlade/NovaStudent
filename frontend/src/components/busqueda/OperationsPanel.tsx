@@ -131,7 +131,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
     const pasos =
       tipo === 'secuencial' ? busquedaSecuencial(arr, targetNum)
       : tipo === 'binaria'  ? busquedaBinaria(arr, targetNum)
-      : generarPasosBusquedaHash(tabla, targetNum)
+      : generarPasosBusquedaHash(tabla, targetNum, config.funcionHash, config.resolutor, config.longitud)
     setPasosBusqueda(pasos)
     sim.reiniciar()
     setBusquedaActiva(true)

@@ -20,8 +20,14 @@ import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import { SimulationControls } from '../shared/SimulationControls'
 import { CodePanel } from '../shared/CodePanel'
 import { useSimulation } from '../shared/useSimulation'
-import { PSEUDO_ENCADENAMIENTO } from '../../algorithms/types'
-import type { PasoColision } from '../../algorithms/types'
+import {
+  PSEUDO_ENCADENAMIENTO,
+  PSEUDO_LINEAL,
+  PSEUDO_CUADRATICA,
+  PSEUDO_DOBLE,
+  type PasoColision,
+  type ResolutorColision,
+} from '../../algorithms/types'
 
 interface CollisionDialogProps {
   open: boolean
@@ -29,6 +35,7 @@ interface CollisionDialogProps {
   pasosColision: PasoColision[]
   valorInsertado: number
   indice: number
+  resolutor?: ResolutorColision
 }
 
 export const CollisionDialog: React.FC<CollisionDialogProps> = ({
@@ -37,6 +44,7 @@ export const CollisionDialog: React.FC<CollisionDialogProps> = ({
   pasosColision,
   valorInsertado,
   indice,
+  resolutor = 'anidados',
 }) => {
   const {
     indice: stepIdx,
@@ -48,6 +56,33 @@ export const CollisionDialog: React.FC<CollisionDialogProps> = ({
   } = useSimulation(pasosColision.length, 1200)
 
   const pasoActual = pasosColision[stepIdx]
+
+  const infoResolutor = {
+    anidados: {
+      nombre: 'Arreglos Anidados (Encadenamiento)',
+      pseudo: PSEUDO_ENCADENAMIENTO,
+      desc: 'El valor se inserta al final del arreglo o lista anidada en la celda original.',
+    },
+    lineal: {
+      nombre: 'Prueba Lineal (Linear Probing)',
+      pseudo: PSEUDO_LINEAL,
+      desc: 'Se busca secuencialmente la siguiente celda libre disponible: (h + i) mod N.',
+    },
+    cuadratica: {
+      nombre: 'Prueba Cuadrática (Quadratic Probing)',
+      pseudo: PSEUDO_CUADRATICA,
+      desc: 'Se examinan direcciones alternas mediante saltos cuadráticos: (h + i²) mod N.',
+    },
+    doble: {
+      nombre: 'Doble Función Hash (Double Hashing)',
+      pseudo: PSEUDO_DOBLE,
+      desc: 'Se realiza la exploración usando un tamaño de salto h2: (h1 + i * h2) mod N.',
+    },
+  }[resolutor] || {
+    nombre: 'Arreglos Anidados',
+    pseudo: PSEUDO_ENCADENAMIENTO,
+    desc: 'Encadenando valor.',
+  }
 
   return (
     <Dialog
@@ -91,18 +126,17 @@ export const CollisionDialog: React.FC<CollisionDialogProps> = ({
           }}
         >
           <Typography variant="body2">
-            El valor <strong>{valorInsertado}</strong> colisiona en la posición{' '}
-            <strong>{indice}</strong> (ya ocupada). Resolviendo mediante{' '}
-            <strong>encadenamiento</strong>: el valor se agrega al final de la cadena
-            existente en esa posición.
+            El valor <strong>{valorInsertado}</strong> colisiona en la posición base{' '}
+            <strong>{indice}</strong> (ocupada). Resolviendo mediante{' '}
+            <strong>{infoResolutor.nombre}</strong>: {infoResolutor.desc}
           </Typography>
         </Box>
 
-        {/* Visualización de la cadena actual */}
+        {/* Visualización de la posición o cadena evaluada */}
         {pasoActual && (
           <Box sx={{ mb: 2 }}>
             <Typography variant="subtitle2" color="primary.main" sx={{ mb: 1 }}>
-              Cadena en posición {indice}:
+              Evaluando celda {pasoActual.indice}:
             </Typography>
             <Stack sx={{ flexDirection: 'row', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
               {pasoActual.cadenaActual.map((v, i) => (
@@ -113,10 +147,10 @@ export const CollisionDialog: React.FC<CollisionDialogProps> = ({
                   sx={{
                     fontFamily: 'var(--font-mono)',
                     fontWeight: 700,
-                    bgcolor: v === valorInsertado && i === pasoActual.cadenaActual.length - 1
+                    bgcolor: v === valorInsertado
                       ? 'secondary.main'
                       : 'rgba(30,39,97,0.1)',
-                    color: v === valorInsertado && i === pasoActual.cadenaActual.length - 1
+                    color: v === valorInsertado
                       ? '#fff'
                       : 'primary.main',
                   }}
@@ -124,7 +158,7 @@ export const CollisionDialog: React.FC<CollisionDialogProps> = ({
               ))}
               {pasoActual.cadenaActual.length === 0 && (
                 <Typography variant="caption" color="text.secondary" sx={{ fontStyle: 'italic' }}>
-                  (vacía)
+                  (libre)
                 </Typography>
               )}
             </Stack>
@@ -151,8 +185,8 @@ export const CollisionDialog: React.FC<CollisionDialogProps> = ({
         {/* Pseudocódigo */}
         <Box sx={{ mb: 2 }}>
           <CodePanel
-            titulo="Encadenamiento"
-            lineas={PSEUDO_ENCADENAMIENTO}
+            titulo={infoResolutor.nombre}
+            lineas={infoResolutor.pseudo}
             lineaActiva={pasoActual?.lineaPseudocodigo}
           />
         </Box>

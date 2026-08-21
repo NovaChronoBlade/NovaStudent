@@ -1,48 +1,124 @@
 /**
- * Lógica pura de Hashing: método del módulo + encadenamiento.
- * Spec exacta: docs/06-algoritmos-busqueda.md §3 y §4
- * NUNCA toca el DOM ni React — solo genera arreglos de pasos.
+ * Lógica pura de Hashing y Colisiones.
+ * Soporta:
+ *   - Funciones Hash: Hash Mod, Cuadrado, Plegamiento, Truncamiento.
+ *   - Solución de Colisiones: Arreglos Anidados (Encadenamiento), Prueba Lineal, Prueba Cuadrática, Doble Hash.
  */
-import type { PasoHash, PasoColision } from './types'
+import type { PasoHash, PasoColision, FuncionHash, ResolutorColision } from './types'
 
 // ---------------------------------------------------------------------------
-// 3. Hashing — método del módulo
-// tabla[i] = lista de valores que colisionan en esa posición
+// 1. Cálculo de Función Hash
+// ---------------------------------------------------------------------------
+export function calcularIndiceHash(
+  valor: number,
+  tamaño: number,
+  funcionHash: FuncionHash = 'mod',
+  longitud: number = 2
+): { indice: number; explicacion: string } {
+  const vAbs = Math.abs(valor)
+  if (tamaño <= 0) return { indice: 0, explicacion: 'Tamaño de tabla es 0.' }
+
+  switch (funcionHash) {
+    case 'mod': {
+      const idx = vAbs % tamaño
+      return {
+        indice: idx,
+        explicacion: `Hash Mod: ${valor} mod ${tamaño} = ${idx}.`,
+      }
+    }
+    case 'cuadrado': {
+      const sq = vAbs * vAbs
+      const sqStr = sq.toString()
+      const len = sqStr.length
+      const half = Math.floor(len / 2)
+      const numDigs = Math.max(1, Math.min(2, Math.floor(longitud)))
+      const start = Math.max(0, half - Math.floor(numDigs / 2))
+      const centroStr = sqStr.substring(start, start + numDigs) || sqStr[0] || '0'
+      const centroVal = parseInt(centroStr, 10)
+      const idx = centroVal % tamaño
+      return {
+        indice: idx,
+        explicacion: `Cuadrado: ${valor}² = ${sqStr} → Centro '${centroStr}' (${centroVal}) mod ${tamaño} = ${idx}.`,
+      }
+    }
+    case 'plegamiento': {
+      const str = vAbs.toString()
+      const blockSize = Math.max(1, Math.min(2, Math.floor(longitud)))
+      let suma = 0
+      const bloques: string[] = []
+      for (let i = 0; i < str.length; i += blockSize) {
+        const b = str.substring(i, i + blockSize)
+        bloques.push(b)
+        suma += parseInt(b, 10)
+      }
+      const idx = suma % tamaño
+      return {
+        indice: idx,
+        explicacion: `Plegamiento: '${str}' → Bloques [${bloques.join(', ')}] suma = ${suma} mod ${tamaño} = ${idx}.`,
+      }
+    }
+    case 'truncamiento': {
+      const str = vAbs.toString().padStart(longitud, '0')
+      let truncStr = ''
+      for (let i = 0; i < str.length; i += 2) {
+        truncStr += str[i]
+      }
+      if (!truncStr) truncStr = str[0] || '0'
+      const truncVal = parseInt(truncStr, 10)
+      const idx = truncVal % tamaño
+      return {
+        indice: idx,
+        explicacion: `Truncamiento: '${str}' → Dígitos '${truncStr}' (${truncVal}) mod ${tamaño} = ${idx}.`,
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Pasos de Inserción Hash
 // ---------------------------------------------------------------------------
 export function generarPasosInsertHash(
   tabla: number[][],
-  valor: number
+  valor: number,
+  funcionHash: FuncionHash = 'mod',
+  resolutor: ResolutorColision = 'anidados',
+  longitud: number = 2
 ): PasoHash[] {
   const pasos: PasoHash[] = []
   const tamaño = tabla.length
-  const indice = valor % tamaño
-  const colision = tabla[indice].length > 0
+  const { indice, explicacion } = calcularIndiceHash(valor, tamaño, funcionHash, longitud)
+  const estaOcupado = tabla[indice].length > 0
 
-  // Paso 1: cálculo del índice
+  // Paso 1: cálculo del índice inicial
   pasos.push({
     valor,
     indiceCalculado: indice,
     colision: false,
-    mensaje: `Calculando índice: ${valor} mod ${tamaño} = ${indice}.`,
+    mensaje: explicacion,
     lineaPseudocodigo: 1,
   })
 
-  if (!colision) {
-    // Paso 2: posición libre
+  if (!estaOcupado) {
+    // Paso 2: celda libre
     pasos.push({
       valor,
       indiceCalculado: indice,
       colision: false,
-      mensaje: `Posición ${indice} está vacía → Insertando ${valor} directamente. ✓`,
+      mensaje: `Posición ${indice} vacía → Insertando ${valor} directamente. ✓`,
       lineaPseudocodigo: 2,
     })
   } else {
-    // Paso 3: colisión detectada
+    const nombreResolutor =
+      resolutor === 'anidados' ? 'Arreglos Anidados' :
+      resolutor === 'lineal' ? 'Prueba Lineal' :
+      resolutor === 'cuadratica' ? 'Prueba Cuadrática' : 'Doble Función Hash'
+
+    // Paso 3: colisión
     pasos.push({
       valor,
       indiceCalculado: indice,
       colision: true,
-      mensaje: `¡COLISIÓN! Posición ${indice} ya contiene [${tabla[indice].join(', ')}]. Aplicando encadenamiento.`,
+      mensaje: `¡COLISIÓN! Posición ${indice} ya contiene [${tabla[indice].join(', ')}]. Aplicando ${nombreResolutor}.`,
       lineaPseudocodigo: 3,
     })
   }
@@ -51,116 +127,279 @@ export function generarPasosInsertHash(
 }
 
 // ---------------------------------------------------------------------------
-// 4. Colisiones — encadenamiento
+// 3. Colisiones — Generación de pasos por estrategia
 // ---------------------------------------------------------------------------
-export function generarPasosEncadenamiento(
+export function generarPasosColision(
   tabla: number[][],
-  valor: number
+  valor: number,
+  funcionHash: FuncionHash = 'mod',
+  resolutor: ResolutorColision = 'anidados',
+  longitud: number = 2
 ): PasoColision[] {
   const pasos: PasoColision[] = []
-  const indice = valor % tabla.length
-  const cadenaActual = [...tabla[indice]]
+  const N = tabla.length
+  const { indice: h0 } = calcularIndiceHash(valor, N, funcionHash, longitud)
 
-  pasos.push({
-    indice,
-    cadenaActual: [...cadenaActual],
-    valorInsertado: valor,
-    mensaje: `Encadenamiento en posición ${indice}. Cadena actual: [${cadenaActual.length ? cadenaActual.join(', ') : 'vacía'}].`,
-    lineaPseudocodigo: 1,
-  })
-
-  pasos.push({
-    indice,
-    cadenaActual: [...cadenaActual, valor],
-    valorInsertado: valor,
-    mensaje: `Agregando ${valor} al final de la cadena en posición ${indice}.`,
-    lineaPseudocodigo: 2,
-  })
-
-  pasos.push({
-    indice,
-    cadenaActual: [...cadenaActual, valor],
-    valorInsertado: valor,
-    mensaje: `✓ Cadena en posición ${indice} actualizada: [${[...cadenaActual, valor].join(', ')}].`,
-    lineaPseudocodigo: 3,
-  })
-
-  return pasos
-}
-
-// ---------------------------------------------------------------------------
-// Búsqueda en tabla hash — genera pasos para la animación
-// ---------------------------------------------------------------------------
-export function generarPasosBusquedaHash(
-  tabla: number[][],
-  target: number
-): PasoHash[] {
-  const pasos: PasoHash[] = []
-  const tamaño = tabla.length
-  const indice = target % tamaño
-  const cadena = tabla[indice]
-
-  pasos.push({
-    valor: target,
-    indiceCalculado: indice,
-    colision: false,
-    mensaje: `Calculando posición: ${target} mod ${tamaño} = ${indice}.`,
-    lineaPseudocodigo: 1,
-  })
-
-  if (cadena.length === 0) {
+  if (resolutor === 'anidados') {
+    const cadenaActual = [...tabla[h0]]
     pasos.push({
-      valor: target,
-      indiceCalculado: indice,
-      colision: false,
-      mensaje: `Posición ${indice} está vacía. El valor ${target} no existe en la tabla.`,
+      indice: h0,
+      cadenaActual: [...cadenaActual],
+      valorInsertado: valor,
+      mensaje: `Arreglos Anidados en posición ${h0}. Elementos actuales: [${cadenaActual.length ? cadenaActual.join(', ') : 'vacía'}].`,
+      lineaPseudocodigo: 1,
+    })
+    pasos.push({
+      indice: h0,
+      cadenaActual: [...cadenaActual, valor],
+      valorInsertado: valor,
+      mensaje: `Agregando ${valor} al final del arreglo anidado en posición ${h0}.`,
       lineaPseudocodigo: 2,
+    })
+    pasos.push({
+      indice: h0,
+      cadenaActual: [...cadenaActual, valor],
+      valorInsertado: valor,
+      mensaje: `✓ Arreglo anidado en celda ${h0} actualizado: [${[...cadenaActual, valor].join(', ')}].`,
+      lineaPseudocodigo: 3,
     })
     return pasos
   }
 
-  const encontrado = cadena.includes(target)
+  // Direccionamiento Abierto (Prueba Lineal, Cuadrática, Doble Hash)
+  let i = 0
+  let pos = h0
+  let h2 = 1
+  if (resolutor === 'doble') {
+    h2 = 1 + (Math.abs(valor) % Math.max(1, N - 1))
+  }
+
+  while (i < N) {
+    if (resolutor === 'lineal') pos = (h0 + i) % N
+    else if (resolutor === 'cuadratica') pos = (h0 + i * i) % N
+    else if (resolutor === 'doble') pos = (h0 + i * h2) % N
+
+    const slotLibre = tabla[pos].length === 0
+    if (slotLibre) {
+      pasos.push({
+        indice: pos,
+        cadenaActual: [valor],
+        valorInsertado: valor,
+        mensaje: `Intento i=${i}: Posición ${pos} libre. ¡Insertando ${valor} en celda ${pos}! ✓`,
+        lineaPseudocodigo: 4,
+      })
+      break
+    } else {
+      const calcStr =
+        resolutor === 'lineal' ? `(${h0} + ${i}) mod ${N}` :
+        resolutor === 'cuadratica' ? `(${h0} + ${i}²) mod ${N}` :
+        `(${h0} + ${i}×${h2}) mod ${N}`
+
+      pasos.push({
+        indice: pos,
+        cadenaActual: [...tabla[pos]],
+        valorInsertado: valor,
+        mensaje: `Intento i=${i}: Probar ${calcStr} = ${pos} (Ocupada por [${tabla[pos].join(', ')}]). Probando siguiente...`,
+        lineaPseudocodigo: 3,
+      })
+    }
+    i++
+  }
+
+  return pasos
+}
+
+// Alias para retrocompatibilidad
+export function generarPasosEncadenamiento(tabla: number[][], valor: number): PasoColision[] {
+  return generarPasosColision(tabla, valor, 'mod', 'anidados', 2)
+}
+
+// ---------------------------------------------------------------------------
+// 4. Búsqueda en tabla Hash
+// ---------------------------------------------------------------------------
+export function generarPasosBusquedaHash(
+  tabla: number[][],
+  target: number,
+  funcionHash: FuncionHash = 'mod',
+  resolutor: ResolutorColision = 'anidados',
+  longitud: number = 2
+): PasoHash[] {
+  const pasos: PasoHash[] = []
+  const N = tabla.length
+  const { indice: h0, explicacion } = calcularIndiceHash(target, N, funcionHash, longitud)
+
   pasos.push({
     valor: target,
-    indiceCalculado: indice,
-    colision: cadena.length > 1,
-    mensaje: encontrado
-      ? `✓ Valor ${target} encontrado en cadena de posición ${indice}: [${cadena.join(', ')}].`
-      : `Valor ${target} no está en la cadena [${cadena.join(', ')}] de posición ${indice}.`,
-    lineaPseudocodigo: encontrado ? 4 : 5,
+    indiceCalculado: h0,
+    colision: false,
+    mensaje: `Buscando ${target}: ${explicacion}`,
+    lineaPseudocodigo: 1,
+  })
+
+  if (resolutor === 'anidados') {
+    const cadena = tabla[h0]
+    if (cadena.length === 0) {
+      pasos.push({
+        valor: target,
+        indiceCalculado: h0,
+        colision: false,
+        mensaje: `Posición ${h0} está vacía. El valor ${target} no existe en la tabla.`,
+        lineaPseudocodigo: 2,
+      })
+      return pasos
+    }
+    const encontrado = cadena.includes(target)
+    pasos.push({
+      valor: target,
+      indiceCalculado: h0,
+      colision: cadena.length > 1,
+      mensaje: encontrado
+        ? `✓ Valor ${target} encontrado en el arreglo anidado de la posición ${h0}: [${cadena.join(', ')}].`
+        : `Valor ${target} no está en el arreglo anidado [${cadena.join(', ')}] de posición ${h0}.`,
+      lineaPseudocodigo: encontrado ? 4 : 5,
+    })
+    return pasos
+  }
+
+  // Direccionamiento abierto
+  let i = 0
+  let pos = h0
+  let h2 = 1
+  if (resolutor === 'doble') {
+    h2 = 1 + (Math.abs(target) % Math.max(1, N - 1))
+  }
+
+  while (i < N) {
+    if (resolutor === 'lineal') pos = (h0 + i) % N
+    else if (resolutor === 'cuadratica') pos = (h0 + i * i) % N
+    else if (resolutor === 'doble') pos = (h0 + i * h2) % N
+
+    const celda = tabla[pos]
+    if (celda.length === 0) {
+      pasos.push({
+        valor: target,
+        indiceCalculado: pos,
+        colision: false,
+        mensaje: `Celda ${pos} libre. El valor ${target} no existe en la tabla.`,
+        lineaPseudocodigo: 5,
+      })
+      return pasos
+    }
+
+    if (celda.includes(target)) {
+      pasos.push({
+        valor: target,
+        indiceCalculado: pos,
+        colision: false,
+        mensaje: `✓ Valor ${target} encontrado en la celda ${pos}!`,
+        lineaPseudocodigo: 4,
+      })
+      return pasos
+    }
+
+    pasos.push({
+      valor: target,
+      indiceCalculado: pos,
+      colision: true,
+      mensaje: `Celda ${pos} contiene [${celda.join(', ')}]. Continuar búsqueda...`,
+      lineaPseudocodigo: 3,
+    })
+    i++
+  }
+
+  pasos.push({
+    valor: target,
+    indiceCalculado: h0,
+    colision: false,
+    mensaje: `Se recorrió la tabla completa. El valor ${target} no fue encontrado.`,
+    lineaPseudocodigo: 5,
   })
 
   return pasos
 }
 
 // ---------------------------------------------------------------------------
-// Mutaciones inmutables de la tabla
+// Mutaciones de la tabla
 // ---------------------------------------------------------------------------
 
 export function tablaVacia(n: number): number[][] {
   return Array.from({ length: n }, () => [])
 }
 
-export function insertarEnTabla(tabla: number[][], valor: number): number[][] {
+export function insertarEnTabla(
+  tabla: number[][],
+  valor: number,
+  funcionHash: FuncionHash = 'mod',
+  resolutor: ResolutorColision = 'anidados',
+  longitud: number = 2
+): number[][] {
   const nueva = tabla.map(c => [...c])
-  const indice = valor % tabla.length
-  nueva[indice] = [...nueva[indice], valor]
+  const N = tabla.length
+  if (N === 0) return nueva
+  const { indice: h0 } = calcularIndiceHash(valor, N, funcionHash, longitud)
+
+  if (resolutor === 'anidados') {
+    nueva[h0] = [...nueva[h0], valor]
+    return nueva
+  }
+
+  let i = 0
+  let h2 = 1
+  if (resolutor === 'doble') {
+    h2 = 1 + (Math.abs(valor) % Math.max(1, N - 1))
+  }
+  while (i < N) {
+    let pos = h0
+    if (resolutor === 'lineal') pos = (h0 + i) % N
+    else if (resolutor === 'cuadratica') pos = (h0 + i * i) % N
+    else if (resolutor === 'doble') pos = (h0 + i * h2) % N
+
+    if (nueva[pos].length === 0) {
+      nueva[pos] = [valor]
+      return nueva
+    }
+    i++
+  }
+  nueva[h0] = [...nueva[h0], valor]
   return nueva
 }
 
-export function eliminarDeTabla(tabla: number[][], valor: number): number[][] {
-  const nueva = tabla.map(c => [...c])
-  const indice = valor % tabla.length
-  nueva[indice] = nueva[indice].filter(v => v !== valor)
+export function eliminarDeTabla(
+  tabla: number[][],
+  valor: number,
+  funcionHash: FuncionHash = 'mod',
+  resolutor: ResolutorColision = 'anidados',
+  longitud: number = 2
+): number[][] {
+  const N = tabla.length
+  if (N === 0) return tabla
+
+  if (resolutor === 'anidados') {
+    // Encadenamiento: filtrar el valor de su celda anidada
+    return tabla.map(cadena => cadena.filter(v => v !== valor))
+  }
+
+  // Direccionamiento abierto (Prueba Lineal, Cuadrática, Doble Hash):
+  // Para evitar romper la secuencia de exploración de elementos que colisionaron posteriormente,
+  // se remueve el valor y se re-insertan los elementos restantes en una tabla limpia.
+  const valoresRestantes = tabla.flat().filter(v => v !== valor)
+  let nueva = tablaVacia(N)
+  for (const v of valoresRestantes) {
+    nueva = insertarEnTabla(nueva, v, funcionHash, resolutor, longitud)
+  }
   return nueva
 }
 
 export function editarEnTabla(
   tabla: number[][],
   valorAntiguo: number,
-  valorNuevo: number
+  valorNuevo: number,
+  funcionHash: FuncionHash = 'mod',
+  resolutor: ResolutorColision = 'anidados',
+  longitud: number = 2
 ): number[][] {
-  return insertarEnTabla(eliminarDeTabla(tabla, valorAntiguo), valorNuevo)
+  const sinAntiguo = eliminarDeTabla(tabla, valorAntiguo, funcionHash, resolutor, longitud)
+  return insertarEnTabla(sinAntiguo, valorNuevo, funcionHash, resolutor, longitud)
 }
 
 export function valorExisteEnTabla(tabla: number[][], valor: number): boolean {
@@ -168,10 +407,8 @@ export function valorExisteEnTabla(tabla: number[][], valor: number): boolean {
 }
 
 export function tablaLlena(tabla: number[][], maxPorSlot = 1): boolean {
-  // Para encadenamiento, técnicamente nunca está "llena", pero podemos
-  // poner un límite arbitrario de seguridad
   const total = tabla.reduce((acc, c) => acc + c.length, 0)
-  return total >= tabla.length * maxPorSlot * 3 // límite heurístico
+  return total >= tabla.length * maxPorSlot * 3
 }
 
 /** Genera valores aleatorios que no estén ya en la tabla */
@@ -192,3 +429,4 @@ export function generarAleatoriosHash(
   }
   return result
 }
+

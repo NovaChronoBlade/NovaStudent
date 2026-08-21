@@ -37,7 +37,7 @@ import {
   editarEnTabla,
   generarAleatoriosHash,
   generarPasosInsertHash,
-  generarPasosEncadenamiento,
+  generarPasosColision,
   valorExisteEnTabla,
 } from '../algorithms/hashing'
 
@@ -90,13 +90,18 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
       showSnack(`El valor ${valor} ya existe en la tabla hash.`, 'warning')
       return
     }
+    const fHash = config.funcionHash || 'mod'
+    const resol = config.resolutor || 'anidados'
+    const len = config.longitud || 2
+
     // Generar pasos hash
-    const pasos = generarPasosInsertHash(tabla, valor)
+    const pasos = generarPasosInsertHash(tabla, valor, fHash, resol, len)
     const ultimo = pasos[pasos.length - 1]
     setPasoHash(ultimo)
+
     if (ultimo.colision) {
       // Hay colisión → abrir dialog animado
-      const pasosCol = generarPasosEncadenamiento(tabla, valor)
+      const pasosCol = generarPasosColision(tabla, valor, fHash, resol, len)
       setColisionData({
         open: true,
         pasosColision: pasosCol,
@@ -105,7 +110,7 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
       })
     }
     // Insertar en tabla
-    const nuevaTabla = insertarEnTabla(tabla, valor)
+    const nuevaTabla = insertarEnTabla(tabla, valor, fHash, resol, len)
     setTabla(nuevaTabla)
     // Limpiar resalte después de 1.5s
     setTimeout(() => setPasoHash(undefined), 1500)
@@ -119,22 +124,34 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
       showSnack('La tabla ya tiene suficientes valores insertados.', 'warning')
       return
     }
+    const fHash = config.funcionHash || 'mod'
+    const resol = config.resolutor || 'anidados'
+    const len = config.longitud || 2
+
     const nuevos = generarAleatoriosHash(Math.min(libres, config.n), config.longitud, tabla)
     let t = tabla
     for (const v of nuevos) {
-      t = insertarEnTabla(t, v)
+      t = insertarEnTabla(t, v, fHash, resol, len)
     }
     setTabla(t)
     showSnack(`Se insertaron ${nuevos.length} valores aleatorios.`, 'success')
   }
 
   const handleEditarHash = (viejo: number, nuevo: number) => {
-    const nuevaTabla = editarEnTabla(tabla, viejo, nuevo)
+    if (!config) return
+    const fHash = config.funcionHash || 'mod'
+    const resol = config.resolutor || 'anidados'
+    const len = config.longitud || 2
+    const nuevaTabla = editarEnTabla(tabla, viejo, nuevo, fHash, resol, len)
     setTabla(nuevaTabla)
   }
 
   const handleEliminarHash = (valor: number) => {
-    const nuevaTabla = eliminarDeTabla(tabla, valor)
+    if (!config) return
+    const fHash = config.funcionHash || 'mod'
+    const resol = config.resolutor || 'anidados'
+    const len = config.longitud || 2
+    const nuevaTabla = eliminarDeTabla(tabla, valor, fHash, resol, len)
     setTabla(nuevaTabla)
   }
 
@@ -171,6 +188,31 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
   const factorCarga = config && config.n > 0 ? (totalValores / config.n).toFixed(2) : '0.00'
   const hayColisionesActuales = tabla.some(c => c.length > 1)
 
+  // Textos y nombres dinámicos según la configuración
+  const fHashActiva = config?.funcionHash || 'mod'
+  const resolActivo = config?.resolutor || 'anidados'
+
+  const nombreFuncionHash: Record<string, string> = {
+    mod: 'Hash Mod (Módulo)',
+    cuadrado: 'Centro al Cuadrado (Mid-Square)',
+    plegamiento: 'Plegamiento (Folding)',
+    truncamiento: 'Truncamiento (Truncation)',
+  }
+
+  const formulaFuncionHash: Record<string, string> = {
+    mod: `h(k) = k mod ${config?.n ?? 'N'}`,
+    cuadrado: `h(k) = centro(k²) mod ${config?.n ?? 'N'}`,
+    plegamiento: `h(k) = sumaBloques(k) mod ${config?.n ?? 'N'}`,
+    truncamiento: `h(k) = truncar(k) mod ${config?.n ?? 'N'}`,
+  }
+
+  const nombreResolutor: Record<string, string> = {
+    anidados: 'Arreglos Anidados (Encadenamiento)',
+    lineal: 'Prueba Lineal (Linear Probing)',
+    cuadratica: 'Prueba Cuadrática (Quadratic Probing)',
+    doble: 'Doble Función Hash (Double Hashing)',
+  }
+
   // ---------------------------------------------------------------------------
   // Render: Config
   // ---------------------------------------------------------------------------
@@ -181,7 +223,7 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
           <Stack sx={{ flexDirection: 'row', alignItems: 'center', gap: 1 }}>
             <IconButton onClick={onVolver} size="small" color="primary"><ArrowBackIcon /></IconButton>
             <Typography variant="body2" color="text.secondary">
-              Módulo de Búsqueda / Hashing — Módulo
+              Búsquedas Internas / Transformación de Claves (Hashing)
             </Typography>
           </Stack>
         </Box>
@@ -222,7 +264,7 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
             <ArrowBackIcon />
           </IconButton>
           <Typography variant="body2" color="text.secondary">
-            Módulo de Búsqueda / Hashing / Interacción
+            Búsquedas Internas / Transformación de Claves / Simulación
           </Typography>
         </Stack>
         <Stack sx={{ flexDirection: 'row', gap: 1 }}>
@@ -243,7 +285,7 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
         {hayColisionesActuales && (
           <NotificationBanner
             tipo="info"
-            mensaje={`Hay posiciones con múltiples valores (encadenamiento activo). Factor de carga: ${factorCarga}.`}
+            mensaje={`Colisiones presentes en la tabla. Estrategia activa: ${nombreResolutor[resolActivo]}. Factor de carga: ${factorCarga}.`}
           />
         )}
 
@@ -258,8 +300,11 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
           <Typography variant="caption" sx={{ bgcolor: 'rgba(0,194,168,0.15)', color: 'secondary.main', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
             λ = {factorCarga} ({totalValores} valores)
           </Typography>
-          <Typography variant="caption" sx={{ bgcolor: 'action.selected', color: 'text.primary', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)' }}>
-            encadenamiento
+          <Typography variant="caption" sx={{ bgcolor: 'primary.main', color: '#fff', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+            Hash: {nombreFuncionHash[fHashActiva]}
+          </Typography>
+          <Typography variant="caption" sx={{ bgcolor: 'secondary.main', color: '#fff', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+            Colisión: {nombreResolutor[resolActivo]}
           </Typography>
         </Stack>
 
@@ -270,7 +315,7 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
             <Card sx={{ mb: 3 }}>
               <CardContent>
                 <Typography variant="h6" color="primary.main" sx={{ mb: 2 }}>
-                  Tabla Hash — Encadenamiento
+                  Tabla Hash — {nombreResolutor[resolActivo]}
                 </Typography>
                 <HashTableVisualizer tabla={tabla} pasoActual={pasoHash} />
               </CardContent>
@@ -323,7 +368,7 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
                     { label: 'Buscar (prom.)', valor: 'O(1)' },
                     { label: 'Eliminar (prom.)', valor: 'O(1)' },
                     { label: 'Peor caso', valor: 'O(n)' },
-                    { label: 'Espacio', valor: `O(n + ${config?.n ?? 'm'})` },
+                    { label: 'Espacio', valor: `O(n + ${config?.n ?? 'N'})` },
                   ].map(({ label, valor }) => (
                     <Box key={label} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <Typography variant="body2" color="text.secondary">{label}</Typography>
@@ -348,12 +393,11 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
                     fontWeight: 700,
                   }}
                 >
-                  h(k) = k mod {config?.n ?? 'm'}
+                  {formulaFuncionHash[fHashActiva]}
                 </Typography>
                 <Divider sx={{ my: 2 }} />
                 <Typography variant="caption" color="text.secondary">
-                  Factor de carga λ = n/m. Con λ &lt; 0.7 el rendimiento es óptimo. Encadenamiento
-                  nunca rechaza inserciones.
+                  Factor de carga λ = n/N. Rendimiento óptimo con λ &lt; 0.7.
                 </Typography>
               </CardContent>
             </Card>
@@ -368,6 +412,7 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
         pasosColision={colisionData.pasosColision}
         valorInsertado={colisionData.valorInsertado}
         indice={colisionData.indice}
+        resolutor={config?.resolutor}
       />
 
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} tipoInicial="hashing" />

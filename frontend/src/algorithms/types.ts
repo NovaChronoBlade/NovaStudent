@@ -40,11 +40,15 @@ export interface PasoColision {
   lineaPseudocodigo: number
 }
 
+export type FuncionHash = 'mod' | 'cuadrado' | 'plegamiento' | 'truncamiento'
+export type ResolutorColision = 'anidados' | 'lineal' | 'cuadratica' | 'doble'
+
 // --- Configuración de la estructura (paso de setup) ---
 export interface ConfigEstructura {
   n: number
   longitud: number          // dígitos aceptados (1→0-9, 2→10-99, etc.)
-  resolutor?: 'encadenamiento'
+  funcionHash?: FuncionHash
+  resolutor?: ResolutorColision
 }
 
 // --- Helpers de rango según longitud ---
@@ -79,15 +83,37 @@ export const PSEUDO_BINARIA = [
 ]
 
 export const PSEUDO_HASH = [
-  { numero: 1, texto: 'índice ← valor mod tamaño', sangria: 0 },
+  { numero: 1, texto: 'índice ← calcularFuncionHash(valor, tamaño)', sangria: 0 },
   { numero: 2, texto: 'si tabla[índice] = ∅ → insertar  ✓', sangria: 0 },
-  { numero: 3, texto: 'sino → ¡COLISIÓN!', sangria: 0 },
-  { numero: 4, texto: '  (encadenamiento) agregar al final de cadena[índice]', sangria: 1 },
+  { numero: 3, texto: 'sino → ¡COLISIÓN DETECTADA!', sangria: 0 },
+  { numero: 4, texto: '  aplicar técnica de solución de colisiones...', sangria: 1 },
   { numero: 5, texto: 'fin', sangria: 0 },
 ]
 
 export const PSEUDO_ENCADENAMIENTO = [
   { numero: 1, texto: 'cadena ← tabla[índice]', sangria: 0 },
-  { numero: 2, texto: 'agregar valor al final de cadena', sangria: 0 },
+  { numero: 2, texto: 'agregar valor al final de cadena (Arreglos Anidados)', sangria: 0 },
   { numero: 3, texto: 'tabla[índice] ← cadena  ✓', sangria: 0 },
+]
+
+export const PSEUDO_LINEAL = [
+  { numero: 1, texto: 'i ← 0, pos ← h(valor)', sangria: 0 },
+  { numero: 2, texto: 'mientras tabla[pos] ≠ ∅ hacer', sangria: 0 },
+  { numero: 3, texto: '  i ← i + 1;  pos ← (h(valor) + i) mod N', sangria: 1 },
+  { numero: 4, texto: 'tabla[pos] ← valor  ✓', sangria: 0 },
+]
+
+export const PSEUDO_CUADRATICA = [
+  { numero: 1, texto: 'i ← 0, pos ← h(valor)', sangria: 0 },
+  { numero: 2, texto: 'mientras tabla[pos] ≠ ∅ hacer', sangria: 0 },
+  { numero: 3, texto: '  i ← i + 1;  pos ← (h(valor) + i²) mod N', sangria: 1 },
+  { numero: 4, texto: 'tabla[pos] ← valor  ✓', sangria: 0 },
+]
+
+export const PSEUDO_DOBLE = [
+  { numero: 1, texto: 'h1 ← h(valor),  h2 ← 1 + (valor mod (N - 1))', sangria: 0 },
+  { numero: 2, texto: 'i ← 0, pos ← h1', sangria: 0 },
+  { numero: 3, texto: 'mientras tabla[pos] ≠ ∅ hacer', sangria: 1 },
+  { numero: 4, texto: '  i ← i + 1;  pos ← (h1 + i * h2) mod N', sangria: 1 },
+  { numero: 5, texto: 'tabla[pos] ← valor  ✓', sangria: 0 },
 ]

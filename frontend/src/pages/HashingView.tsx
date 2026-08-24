@@ -81,11 +81,11 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
     setPasoHash(undefined)
   }
 
-  const handleInsertar = (valor: number) => {
+  const handleInsertar = (clave: number) => {
     if (!config) return
     // Verificar duplicado
-    if (valorExisteEnTabla(tabla, valor)) {
-      showSnack(`El valor ${valor} ya existe en la tabla hash.`, 'warning')
+    if (valorExisteEnTabla(tabla, clave)) {
+      showSnack(`El clave ${clave} ya existe en la tabla hash.`, 'warning')
       return
     }
     const fHash = config.funcionHash || 'mod'
@@ -100,22 +100,22 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
     }
 
     // Generar pasos hash
-    const pasos = generarPasosInsertHash(tabla, valor, fHash, resol, len)
+    const pasos = generarPasosInsertHash(tabla, clave, fHash, resol, len)
     const ultimo = pasos[pasos.length - 1]
     setPasoHash(ultimo)
 
     if (ultimo.colision) {
       // Hay colisión → abrir dialog animado
-      const pasosCol = generarPasosColision(tabla, valor, fHash, resol, len)
+      const pasosCol = generarPasosColision(tabla, clave, fHash, resol, len)
       setColisionData({
         open: true,
         pasosColision: pasosCol,
-        valorInsertado: valor,
+        valorInsertado: clave,
         indice: ultimo.indiceCalculado,
       })
     }
     // Insertar en tabla
-    const nuevaTabla = insertarEnTabla(tabla, valor, fHash, resol, len)
+    const nuevaTabla = insertarEnTabla(tabla, clave, fHash, resol, len)
     setTabla(nuevaTabla)
     // Limpiar resalte después de 1.5s
     setTimeout(() => setPasoHash(undefined), 1500)
@@ -142,12 +142,12 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
     showSnack(`Se insertaron ${nuevos.length} valores aleatorios.`, 'success')
   }
 
-  const handleEliminarHash = (valor: number) => {
+  const handleEliminarHash = (clave: number) => {
     if (!config) return
     const fHash = config.funcionHash || 'mod'
     const resol = config.resolutor || 'anidados'
     const len = config.longitud || 2
-    const nuevaTabla = eliminarDeTabla(tabla, valor, fHash, resol, len)
+    const nuevaTabla = eliminarDeTabla(tabla, clave, fHash, resol, len)
     setTabla(nuevaTabla)
   }
 

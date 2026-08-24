@@ -37,7 +37,7 @@ export interface PasoBinaria {
 
 // --- Hashing: método del módulo ---
 export interface PasoHash {
-  valor: number
+  clave: number
   indiceCalculado: number
   colision: boolean
   mensaje: string
@@ -100,7 +100,7 @@ export const PSEUDO_BINARIA = [
 ]
 
 export const PSEUDO_HASH = [
-  { numero: 1, texto: 'índice ← calcularFuncionHash(valor, tamaño)', sangria: 0 },
+  { numero: 1, texto: 'índice ← calcularFuncionHash(clave, tamaño)', sangria: 0 },
   { numero: 2, texto: 'si tabla[índice] = ∅ → insertar  ✓', sangria: 0 },
   { numero: 3, texto: 'sino → ¡COLISIÓN DETECTADA!', sangria: 0 },
   { numero: 4, texto: '  aplicar técnica de solución de colisiones...', sangria: 1 },
@@ -109,30 +109,30 @@ export const PSEUDO_HASH = [
 
 export const PSEUDO_ENCADENAMIENTO = [
   { numero: 1, texto: 'cadena ← tabla[índice]', sangria: 0 },
-  { numero: 2, texto: 'agregar valor al final de cadena (Arreglos Anidados)', sangria: 0 },
+  { numero: 2, texto: 'agregar clave al final de cadena (Arreglos Anidados)', sangria: 0 },
   { numero: 3, texto: 'tabla[índice] ← cadena  ✓', sangria: 0 },
 ]
 
 export const PSEUDO_LINEAL = [
-  { numero: 1, texto: 'i ← 0, pos ← h(valor)', sangria: 0 },
+  { numero: 1, texto: 'i ← 0, pos ← h(clave)', sangria: 0 },
   { numero: 2, texto: 'mientras tabla[pos] ≠ ∅ hacer', sangria: 0 },
-  { numero: 3, texto: '  i ← i + 1;  pos ← (h(valor) + i) mod N', sangria: 1 },
-  { numero: 4, texto: 'tabla[pos] ← valor  ✓', sangria: 0 },
+  { numero: 3, texto: '  i ← i + 1;  pos ← (h(clave) + i) mod N', sangria: 1 },
+  { numero: 4, texto: 'tabla[pos] ← clave  ✓', sangria: 0 },
 ]
 
 export const PSEUDO_CUADRATICA = [
-  { numero: 1, texto: 'i ← 0, pos ← h(valor)', sangria: 0 },
+  { numero: 1, texto: 'i ← 0, pos ← h(clave)', sangria: 0 },
   { numero: 2, texto: 'mientras tabla[pos] ≠ ∅ hacer', sangria: 0 },
-  { numero: 3, texto: '  i ← i + 1;  pos ← (h(valor) + i²) mod N', sangria: 1 },
-  { numero: 4, texto: 'tabla[pos] ← valor  ✓', sangria: 0 },
+  { numero: 3, texto: '  i ← i + 1;  pos ← (h(clave) + i²) mod N', sangria: 1 },
+  { numero: 4, texto: 'tabla[pos] ← clave  ✓', sangria: 0 },
 ]
 
 export const PSEUDO_DOBLE = [
-  { numero: 1, texto: 'h1 ← h(valor),  h2 ← 1 + (valor mod (N - 1))', sangria: 0 },
+  { numero: 1, texto: 'h1 ← h(clave),  h2 ← 1 + (clave mod (N - 1))', sangria: 0 },
   { numero: 2, texto: 'i ← 0, pos ← h1', sangria: 0 },
   { numero: 3, texto: 'mientras tabla[pos] ≠ ∅ hacer', sangria: 1 },
   { numero: 4, texto: '  i ← i + 1;  pos ← (h1 + i * h2) mod N', sangria: 1 },
-  { numero: 5, texto: 'tabla[pos] ← valor  ✓', sangria: 0 },
+  { numero: 5, texto: 'tabla[pos] ← clave  ✓', sangria: 0 },
 ]
 
 export const PSEUDO_ELIMINAR_SECUENCIAL = [

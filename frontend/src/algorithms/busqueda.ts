@@ -5,6 +5,9 @@
  */
 import type { PasoSecuencial, PasoBinaria } from './types'
 
+// Convierte índice 0-based a etiqueta 1-based para mensajes de usuario
+const p = (i: number) => i + 1
+
 // ---------------------------------------------------------------------------
 // 1. Búsqueda Secuencial
 // ---------------------------------------------------------------------------
@@ -24,8 +27,8 @@ export function busquedaSecuencial(arr: number[], target: number): PasoSecuencia
       indiceActual: i,
       encontrado: esIgual,
       mensaje: esIgual
-        ? `✓ Posición ${i}: valor ${arr[i]} = ${target}. ¡Encontrado!`
-        : `Posición ${i}: valor ${arr[i]} ≠ ${target}. Continuar.`,
+        ? `✓ Posición ${p(i)}: clave ${arr[i]} = ${target}. ¡Encontrado!`
+        : `Posición ${p(i)}: clave ${arr[i]} ≠ ${target}. Continuar.`,
       lineaPseudocodigo: esIgual ? 3 : 2,
     })
     if (esIgual) return pasos
@@ -34,7 +37,7 @@ export function busquedaSecuencial(arr: number[], target: number): PasoSecuencia
   pasos.push({
     indiceActual: -1,
     encontrado: false,
-    mensaje: `El valor ${target} no se encontró en ninguna de las ${arr.length} posiciones.`,
+    mensaje: `El clave ${target} no se encontró en ninguna de las ${arr.length} posiciones.`,
     lineaPseudocodigo: 5,
   })
 
@@ -54,7 +57,7 @@ export function busquedaBinaria(arr: number[], target: number): PasoBinaria[] {
     low,
     high,
     mid: -1,
-    mensaje: `Inicio: low=${low}, high=${high}. Arreglo de ${arr.length} elemento(s).`,
+    mensaje: `Inicio: low=${p(low)}, high=${p(high)}. Arreglo de ${arr.length} elemento(s).`,
     lineaPseudocodigo: 1,
   })
 
@@ -65,7 +68,7 @@ export function busquedaBinaria(arr: number[], target: number): PasoBinaria[] {
       low,
       high,
       mid,
-      mensaje: `mid=${mid} (valor ${arr[mid]}). Rango activo [${low}…${high}].`,
+      mensaje: `mid=posición ${p(mid)} (clave ${arr[mid]}). Rango activo [${p(low)}…${p(high)}].`,
       lineaPseudocodigo: 3,
     })
 
@@ -75,7 +78,7 @@ export function busquedaBinaria(arr: number[], target: number): PasoBinaria[] {
         high,
         mid,
         encontrado: true,
-        mensaje: `✓ arr[${mid}] = ${arr[mid]} = ${target}. ¡Encontrado en índice ${mid}!`,
+        mensaje: `✓ arr[${p(mid)}] = ${arr[mid]} = ${target}. ¡Encontrado en posición ${p(mid)}!`,
         lineaPseudocodigo: 4,
       })
       return pasos
@@ -86,7 +89,7 @@ export function busquedaBinaria(arr: number[], target: number): PasoBinaria[] {
         low,
         high,
         mid,
-        mensaje: `arr[${mid}]=${arr[mid]} < ${target} → Descartamos mitad izquierda. low = ${mid + 1}.`,
+        mensaje: `arr[${p(mid)}]=${arr[mid]} < ${target} → Descartamos mitad izquierda. low = posición ${p(mid + 1)}.`,
         lineaPseudocodigo: 5,
       })
       low = mid + 1
@@ -95,7 +98,7 @@ export function busquedaBinaria(arr: number[], target: number): PasoBinaria[] {
         low,
         high,
         mid,
-        mensaje: `arr[${mid}]=${arr[mid]} > ${target} → Descartamos mitad derecha. high = ${mid - 1}.`,
+        mensaje: `arr[${p(mid)}]=${arr[mid]} > ${target} → Descartamos mitad derecha. high = posición ${p(mid - 1)}.`,
         lineaPseudocodigo: 6,
       })
       high = mid - 1
@@ -106,12 +109,13 @@ export function busquedaBinaria(arr: number[], target: number): PasoBinaria[] {
     low,
     high: Math.max(high, 0),
     mid: -1,
-    mensaje: `low(${low}) > high(${high}): ${target} no está en el arreglo.`,
+    mensaje: `low(${p(low)}) > high(${p(high)}): ${target} no está en el arreglo.`,
     lineaPseudocodigo: 7,
   })
 
   return pasos
 }
+
 
 // ---------------------------------------------------------------------------
 // 3. Eliminación Secuencial (con animación de búsqueda + desplazamiento)
@@ -124,7 +128,7 @@ export function eliminacionSecuencial(slots: (number | null)[], target: number):
   pasos.push({
     indiceActual: -1,
     encontrado: false,
-    mensaje: `Iniciando búsqueda para eliminar el valor ${target} en el arreglo (${count} elemento(s)).`,
+    mensaje: `Iniciando búsqueda para eliminar el clave ${target} en el arreglo (${count} elemento(s)).`,
     lineaPseudocodigo: 1,
     slotsSnapshot: [...initialSlots],
     fase: 'busqueda',
@@ -139,8 +143,8 @@ export function eliminacionSecuencial(slots: (number | null)[], target: number):
       indiceActual: i,
       encontrado: esIgual,
       mensaje: esIgual
-        ? `✓ Posición ${i}: valor ${val} = ${target}. ¡Elemento localizado para eliminación!`
-        : `Posición ${i}: valor ${val} ≠ ${target}. Continuando búsqueda...`,
+        ? `✓ Posición ${p(i)}: clave ${val} = ${target}. ¡Elemento localizado para eliminación!`
+        : `Posición ${p(i)}: clave ${val} ≠ ${target}. Continuando búsqueda...`,
       lineaPseudocodigo: esIgual ? 3 : 2,
       slotsSnapshot: [...initialSlots],
       fase: esIgual ? 'coincidencia' : 'busqueda',
@@ -156,7 +160,7 @@ export function eliminacionSecuencial(slots: (number | null)[], target: number):
     pasos.push({
       indiceActual: -1,
       encontrado: false,
-      mensaje: `El valor ${target} no se encontró en el arreglo. No se realizó ninguna eliminación.`,
+      mensaje: `El clave ${target} no se encontró en el arreglo. No se realizó ninguna eliminación.`,
       lineaPseudocodigo: 5,
       slotsSnapshot: [...initialSlots],
       fase: 'no_encontrado',
@@ -174,7 +178,7 @@ export function eliminacionSecuencial(slots: (number | null)[], target: number):
     pasos.push({
       indiceActual: foundIndex,
       encontrado: true,
-      mensaje: `El elemento a eliminar estaba en el último slot ocupado (índice ${foundIndex}). Se libera la posición.`,
+      mensaje: `El elemento a eliminar estaba en el último slot ocupado (posición ${p(foundIndex)}). Se libera la posición.`,
       lineaPseudocodigo: 8,
       slotsSnapshot: [...currentSlots],
       fase: 'desplazamiento',
@@ -188,7 +192,7 @@ export function eliminacionSecuencial(slots: (number | null)[], target: number):
         indiceActual: j + 1,
         indiceDestino: j,
         encontrado: true,
-        mensaje: `Desplazando elemento ${nextVal} del índice ${j + 1} al índice ${j} (arr[${j}] ← arr[${j + 1}]).`,
+        mensaje: `Desplazando elemento ${nextVal} de posición ${p(j + 1)} a ${p(j)} (arr[${p(j)}] ← arr[${p(j + 1)}]).`,
         lineaPseudocodigo: 7,
         slotsSnapshot: [...currentSlots],
         fase: 'desplazamiento',
@@ -200,7 +204,7 @@ export function eliminacionSecuencial(slots: (number | null)[], target: number):
     pasos.push({
       indiceActual: count - 1,
       encontrado: true,
-      mensaje: `Vaciando y liberando el último slot ocupado (índice ${count - 1}).`,
+      mensaje: `Vaciando y liberando el último slot ocupado (posición ${p(count - 1)}).`,
       lineaPseudocodigo: 8,
       slotsSnapshot: [...currentSlots],
       fase: 'desplazamiento',
@@ -211,7 +215,7 @@ export function eliminacionSecuencial(slots: (number | null)[], target: number):
   pasos.push({
     indiceActual: -1,
     encontrado: true,
-    mensaje: `✓ Proceso finalizado: Valor ${target} eliminado con éxito y arreglo compactado.`,
+    mensaje: `✓ Proceso finalizado: Clave ${target} eliminado con éxito y arreglo compactado.`,
     lineaPseudocodigo: 8,
     slotsSnapshot: [...currentSlots],
     fase: 'completado',
@@ -236,7 +240,7 @@ export function eliminacionBinaria(slots: (number | null)[], target: number): Pa
     low,
     high,
     mid: -1,
-    mensaje: `Inicio de búsqueda binaria para eliminación de ${target} (low=${low}, high=${high}).`,
+    mensaje: `Inicio de búsqueda binaria para eliminación de ${target} (low=${p(low)}, high=${p(high)}).`,
     lineaPseudocodigo: 1,
     slotsSnapshot: [...initialSlots],
     fase: 'busqueda',
@@ -253,7 +257,7 @@ export function eliminacionBinaria(slots: (number | null)[], target: number): Pa
       low,
       high,
       mid,
-      mensaje: `mid=${mid} (valor ${midVal}). Rango activo [${low}…${high}].`,
+      mensaje: `mid=posición ${p(mid)} (clave ${midVal}). Rango activo [${p(low)}…${p(high)}].`,
       lineaPseudocodigo: 3,
       slotsSnapshot: [...initialSlots],
       fase: 'busqueda',
@@ -267,7 +271,7 @@ export function eliminacionBinaria(slots: (number | null)[], target: number): Pa
         high,
         mid,
         encontrado: true,
-        mensaje: `✓ Elemento ${target} localizado en índice mid=${mid}. Procediendo a compactar el arreglo ordenado.`,
+        mensaje: `✓ Elemento ${target} localizado en posición ${p(mid)}. Procediendo a compactar el arreglo ordenado.`,
         lineaPseudocodigo: 4,
         slotsSnapshot: [...initialSlots],
         fase: 'coincidencia',
@@ -281,7 +285,7 @@ export function eliminacionBinaria(slots: (number | null)[], target: number): Pa
         low,
         high,
         mid,
-        mensaje: `arr[${mid}]=${midVal} < ${target} → Descartamos mitad izquierda. low = ${mid + 1}.`,
+        mensaje: `arr[${p(mid)}]=${midVal} < ${target} → Descartamos mitad izquierda. low = posición ${p(mid + 1)}.`,
         lineaPseudocodigo: 5,
         slotsSnapshot: [...initialSlots],
         fase: 'busqueda',
@@ -293,7 +297,7 @@ export function eliminacionBinaria(slots: (number | null)[], target: number): Pa
         low,
         high,
         mid,
-        mensaje: `arr[${mid}]=${midVal} > ${target} → Descartamos mitad derecha. high = ${mid - 1}.`,
+        mensaje: `arr[${p(mid)}]=${midVal} > ${target} → Descartamos mitad derecha. high = posición ${p(mid - 1)}.`,
         lineaPseudocodigo: 6,
         slotsSnapshot: [...initialSlots],
         fase: 'busqueda',
@@ -308,7 +312,7 @@ export function eliminacionBinaria(slots: (number | null)[], target: number): Pa
       low,
       high: Math.max(high, 0),
       mid: -1,
-      mensaje: `low(${low}) > high(${high}): El valor ${target} no existe en el arreglo ordenado.`,
+      mensaje: `low(${p(low)}) > high(${p(high)}): El clave ${target} no existe en el arreglo ordenado.`,
       lineaPseudocodigo: 7,
       slotsSnapshot: [...initialSlots],
       fase: 'no_encontrado',
@@ -327,7 +331,7 @@ export function eliminacionBinaria(slots: (number | null)[], target: number): Pa
       high: Math.max(0, count - 2),
       mid: foundIndex,
       encontrado: true,
-      mensaje: `El valor a eliminar era el último elemento (índice ${foundIndex}). Se libera el slot.`,
+      mensaje: `El clave a eliminar era el último elemento (posición ${p(foundIndex)}). Se libera el slot.`,
       lineaPseudocodigo: 8,
       slotsSnapshot: [...currentSlots],
       fase: 'desplazamiento',
@@ -343,7 +347,7 @@ export function eliminacionBinaria(slots: (number | null)[], target: number): Pa
         mid: j,
         indiceDestino: j,
         encontrado: true,
-        mensaje: `Desplazando elemento ${nextVal} de posición ${j + 1} a ${j} (arr[${j}] ← arr[${j + 1}]).`,
+        mensaje: `Desplazando elemento ${nextVal} de posición ${p(j + 1)} a ${p(j)} (arr[${p(j)}] ← arr[${p(j + 1)}]).`,
         lineaPseudocodigo: 7,
         slotsSnapshot: [...currentSlots],
         fase: 'desplazamiento',
@@ -356,7 +360,7 @@ export function eliminacionBinaria(slots: (number | null)[], target: number): Pa
       high: Math.max(0, count - 2),
       mid: count - 1,
       encontrado: true,
-      mensaje: `Liberando el último slot ocupado (índice ${count - 1}).`,
+      mensaje: `Liberando el último slot ocupado (posición ${p(count - 1)}).`,
       lineaPseudocodigo: 8,
       slotsSnapshot: [...currentSlots],
       fase: 'desplazamiento',
@@ -384,30 +388,30 @@ export function eliminacionBinaria(slots: (number | null)[], target: number): Pa
 // Helpers para manipular arreglos con slots null
 // ---------------------------------------------------------------------------
 
-/** Inserta un valor ordenado, manteniendo los null al final */
+/** Inserta un clave ordenado, manteniendo los null al final */
 export function insertarOrdenado(
   slots: (number | null)[],
-  valor: number
+  clave: number
 ): (number | null)[] {
-  const valores = slots.filter((v): v is number => v !== null)
-  valores.push(valor)
-  valores.sort((a, b) => a - b)
+  const claves = slots.filter((v): v is number => v !== null)
+  claves.push(clave)
+  claves.sort((a, b) => a - b)
   const n = slots.length
-  const result: (number | null)[] = [...valores, ...Array(n - valores.length).fill(null)]
+  const result: (number | null)[] = [...claves, ...Array(n - claves.length).fill(null)]
   return result
 }
 
-/** Elimina un valor del arreglo, compactando hacia la izquierda */
+/** Elimina un clave del arreglo, compactando hacia la izquierda */
 export function eliminarDelArreglo(
   slots: (number | null)[],
-  valor: number
+  clave: number
 ): (number | null)[] {
-  const valores = slots.filter((v): v is number => v !== null && v !== valor)
+  const claves = slots.filter((v): v is number => v !== null && v !== clave)
   const n = slots.length
-  return [...valores, ...Array(n - valores.length).fill(null)]
+  return [...claves, ...Array(n - claves.length).fill(null)]
 }
 
-/** Edita un valor manteniendo el orden */
+/** Edita un clave manteniendo el orden */
 export function editarEnArreglo(
   slots: (number | null)[],
   valorAntiguo: number,
@@ -417,7 +421,7 @@ export function editarEnArreglo(
   return insertarOrdenado(sinAntiguo, valorNuevo)
 }
 
-/** Genera valores aleatorios válidos según la longitud configurada */
+/** Genera claves aleatorios válidos según la longitud configurada */
 export function generarAleatorios(n: number, longitud: number, existentes: (number | null)[]): number[] {
   const { min, max } = rangoLongitud(longitud)
   const set = new Set(existentes.filter((v): v is number => v !== null))

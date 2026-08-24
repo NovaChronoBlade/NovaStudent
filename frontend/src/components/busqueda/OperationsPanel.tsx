@@ -88,11 +88,11 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
     const arr = slots.filter((v): v is number => v !== null)
     const targetNum = Number(data.target)
     if (tipo !== 'hashing' && arr.length === 0) {
-      showSnack('La estructura está vacía. Inserta valores antes de buscar.')
+      showSnack('La estructura está vacía. Inserta claves antes de buscar.')
       return
     }
     if (tipo === 'hashing' && tabla.every(c => c.length === 0)) {
-      showSnack('La tabla hash está vacía. Inserta valores antes de buscar.')
+      showSnack('La tabla hash está vacía. Inserta claves antes de buscar.')
       return
     }
     const pasos =
@@ -143,7 +143,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
       }
       showSnack(`Iniciando simulación interactiva para eliminar ${targetNum}.`, 'info')
     } else {
-      showSnack(`El valor ${targetNum} no se encuentra en la estructura.`, 'warning')
+      showSnack(`La clave ${targetNum} no se encuentra en la estructura.`, 'warning')
     }
   }
 
@@ -204,7 +204,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
             <Stack sx={{ flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, alignItems: 'flex-start', mb: 2 }}>
               <TextField
                 {...searchForm.register('target')}
-                label="Valor a buscar"
+                label="Clave a buscar"
                 type="number"
                 size="small"
                 error={!!searchForm.formState.errors.target}
@@ -278,7 +278,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
             <Stack sx={{ flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, alignItems: 'flex-start', mb: 2, flexWrap: 'wrap' }}>
               <TextField
                 {...deleteForm.register('target')}
-                label="Valor a eliminar"
+                label="Clave a eliminar"
                 type="number"
                 size="small"
                 error={!!deleteForm.formState.errors.target}

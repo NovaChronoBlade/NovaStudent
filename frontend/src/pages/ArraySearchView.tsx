@@ -88,20 +88,20 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
     }
   }
 
-  const handleInsertar = (valor: number) => {
+  const handleInsertar = (clave: number) => {
     if (!config) return
     const valores = slots.filter((v): v is number => v !== null)
     // Duplicados
-    if (valores.includes(valor)) {
-      showSnack(`El valor ${valor} ya existe en el arreglo. Prueba con otro valor.`, 'warning')
+    if (valores.includes(clave)) {
+      showSnack(`El clave ${clave} ya existe en el arreglo. Prueba con otro clave.`, 'warning')
       return
     }
     // Estructura llena
     if (valores.length >= config.n) {
-      showSnack('La estructura está llena. Elimina un valor para continuar.', 'error')
+      showSnack('La estructura está llena. Elimina un clave para continuar.', 'error')
       return
     }
-    const newSlots = insertarOrdenado(slots, valor)
+    const newSlots = insertarOrdenado(slots, clave)
     setSlots(newSlots)
     checkAdvertencias(newSlots)
     setPasoActual(undefined)
@@ -144,8 +144,8 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
   }
 
 
-  const handleEliminarArray = (valor: number) => {
-    const newSlots = eliminarDelArreglo(slots, valor)
+  const handleEliminarArray = (clave: number) => {
+    const newSlots = eliminarDelArreglo(slots, clave)
     setSlots(newSlots)
     checkAdvertencias(newSlots)
   }
@@ -347,18 +347,18 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
                 </Typography>
                 <Stack sx={{ gap: 1.5 }}>
                   {[
-                    { label: 'Mejor caso', valor: 'O(1)' },
-                    { label: 'Caso promedio', valor: tipo === 'secuencial' ? 'O(n)' : 'O(log n)' },
-                    { label: 'Peor caso', valor: tipo === 'secuencial' ? 'O(n)' : 'O(log n)' },
-                    { label: 'Espacio auxiliar', valor: 'O(1)' },
-                  ].map(({ label, valor }) => (
+                    { label: 'Mejor caso', clave: 'O(1)' },
+                    { label: 'Caso promedio', clave: tipo === 'secuencial' ? 'O(n)' : 'O(log n)' },
+                    { label: 'Peor caso', clave: tipo === 'secuencial' ? 'O(n)' : 'O(log n)' },
+                    { label: 'Espacio auxiliar', clave: 'O(1)' },
+                  ].map(({ label, clave }) => (
                     <Box key={label} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <Typography variant="body2" color="text.secondary">{label}</Typography>
                       <Typography
                         variant="body1"
                         sx={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'secondary.main' }}
                       >
-                        {valor}
+                        {clave}
                       </Typography>
                     </Box>
                   ))}

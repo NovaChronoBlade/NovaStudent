@@ -1,23 +1,30 @@
 /**
  * HashTableVisualizer — Visualiza la tabla hash con encadenamiento.
- * Cada fila muestra el índice y su cadena de valores.
- * Resalta el índice activo del paso de animación.
+ * - Índices de fila desde 1 (internamente 0-based).
+ * - Vista compacta para n > 16: filas vacías se colapsan con "···".
  */
-import React from 'react'
-import { Box, Chip, Stack, Typography } from '@mui/material'
+import React, { useState } from 'react'
+import { Box, Button, Chip, Stack, Typography } from '@mui/material'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import ExpandLessIcon from '@mui/icons-material/ExpandLess'
 import type { PasoHash } from '../../algorithms/types'
 
 interface HashTableVisualizerProps {
   tabla: number[][]          // tabla[i] = cadena de valores en posición i
-  pasoActual?: PasoHash      // paso de animación actual (puede ser null)
+  pasoActual?: PasoHash      // paso de animación actual
   indiceResaltado?: number   // índice a resaltar (ej: durante inserción)
 }
+
+const COMPACT_THRESHOLD = 16
+const COMPACT_EDGE = 4  // Cuántas filas mostrar al inicio y al final
 
 export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
   tabla,
   pasoActual,
   indiceResaltado,
 }) => {
+  const [expandido, setExpandido] = useState(false)
+
   const activeTabla = pasoActual?.tablaSnapshot ?? tabla
   const n = activeTabla.length
 
@@ -47,8 +54,37 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
   const esEncontrado = Boolean(pasoActual && pasoActual.mensaje.includes('✓'))
   const esEliminacion = pasoActual?.tipoOperacion === 'eliminar'
 
-  // Para tablas grandes (n > 20), usar 2 columnas
-  const usarColumnas = n > 16
+  // ── Modo compacto ──────────────────────────────────────────────────────────
+  const usarCompacto = n > COMPACT_THRESHOLD
+
+  // En modo compacto: mostrar primeras + activa + últimas filas, ocultar vacías intermedias
+  const getIndicesVisibles = (): number[] => {
+    if (!usarCompacto || expandido) return Array.from({ length: n }, (_, i) => i)
+
+    const inicio = Array.from({ length: Math.min(COMPACT_EDGE, n) }, (_, i) => i)
+    const fin    = Array.from({ length: Math.min(COMPACT_EDGE, n) }, (_, i) => n - Math.min(COMPACT_EDGE, n) + i)
+
+    // Incluir el índice activo (si hay animación) y vecinos
+    const extras: number[] = []
+    if (indiceActivo >= 0 && indiceActivo < n) {
+      for (let d = -1; d <= 1; d++) {
+        const r = indiceActivo + d
+        if (r >= 0 && r < n) extras.push(r)
+      }
+    }
+    // También incluir filas ocupadas (hasta 3 adicionales)
+    let ocupadasExtra = 0
+    for (let i = COMPACT_EDGE; i < n - COMPACT_EDGE; i++) {
+      if (activeTabla[i].length > 0 && ocupadasExtra < 3) {
+        extras.push(i)
+        ocupadasExtra++
+      }
+    }
+
+    return [...new Set([...inicio, ...extras, ...fin])].sort((a, b) => a - b)
+  }
+
+  const indicesVisibles = getIndicesVisibles()
 
   const renderFila = (i: number) => {
     const cadena = activeTabla[i]
@@ -95,7 +131,7 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
           boxShadow: esActivo ? 'var(--shadow-sm)' : 'none',
         }}
       >
-        {/* Índice */}
+        {/* Índice (1-based) */}
         <Box
           sx={{
             minWidth: 36,
@@ -112,7 +148,7 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
             transition: 'all 0.3s ease',
           }}
         >
-          {i}
+          {i + 1}
         </Box>
 
         {/* Flecha */}
@@ -138,7 +174,7 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
         ) : (
           <Stack sx={{ flexDirection: 'row', gap: 0.5, flexWrap: 'wrap' }}>
             {cadena.map((val, vi) => {
-              const esValorActivo = esActivo && val === pasoActual?.valor
+              const esValorActivo = esActivo && val === pasoActual?.clave
               const esNuevo = esValorActivo && vi === cadena.length - 1 && !esEncontrado && !esEliminacion
               const esEliminadoChip = esEliminacion && esValorActivo
 
@@ -150,7 +186,7 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
                 ? '#F5A623'
                 : 'action.hover'
 
-              const chipColor = (esEliminadoChip || esNuevo || (esActivo && esEncontrado && val === pasoActual?.valor))
+              const chipColor = (esEliminadoChip || esNuevo || (esActivo && esEncontrado && val === pasoActual?.clave))
                 ? '#fff'
                 : 'text.primary'
 
@@ -193,27 +229,118 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
     )
   }
 
-  if (!usarColumnas) {
+  // Separador visual entre grupos de filas colapsadas
+  const renderSeparador = (key: string, ocultas: number) => (
+    <Box
+      key={key}
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1,
+        px: 1.5,
+        py: 0.5,
+        borderRadius: '8px',
+        border: '1px dashed',
+        borderColor: 'divider',
+        bgcolor: 'transparent',
+      }}
+    >
+      <Box
+        sx={{
+          minWidth: 36,
+          height: 28,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: '6px',
+          bgcolor: 'action.hover',
+          color: 'text.disabled',
+          fontWeight: 700,
+          fontSize: 14,
+          letterSpacing: 2,
+          fontFamily: 'var(--font-mono)',
+        }}
+      >
+        ···
+      </Box>
+      <Typography variant="caption" color="text.disabled" sx={{ fontStyle: 'italic' }}>
+        {ocultas} fila{ocultas !== 1 ? 's' : ''} vacía{ocultas !== 1 ? 's' : ''} oculta{ocultas !== 1 ? 's' : ''}
+      </Typography>
+    </Box>
+  )
+
+  // Construir lista de filas con separadores intercalados
+  const renderFilas = () => {
+    if (!usarCompacto || expandido) {
+      return indicesVisibles.map(i => renderFila(i))
+    }
+
+    const items: React.ReactNode[] = []
+    let prev = -1
+    for (const idx of indicesVisibles) {
+      if (prev !== -1 && idx > prev + 1) {
+        const ocultas = idx - prev - 1
+        items.push(renderSeparador(`sep-${prev}-${idx}`, ocultas))
+      }
+      items.push(renderFila(idx))
+      prev = idx
+    }
+    return items
+  }
+
+  // Layout: para tablas grandes no compactas, usar 2 columnas si expandido y n > 24
+  const usarColumnas = expandido && n > 24
+  const mitad = Math.ceil(indicesVisibles.length / 2)
+
+  if (usarColumnas) {
+    const col1 = indicesVisibles.slice(0, mitad)
+    const col2 = indicesVisibles.slice(mitad)
     return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, maxHeight: 480, overflowY: 'auto', pr: 0.5 }}>
-        {activeTabla.map((_, i) => renderFila(i))}
+      <Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, maxHeight: 520, overflowY: 'auto' }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+            {col1.map(i => renderFila(i))}
+          </Box>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+            {col2.map(i => renderFila(i))}
+          </Box>
+        </Box>
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1.5 }}>
+          <Button
+            size="small"
+            variant="text"
+            startIcon={<ExpandLessIcon />}
+            onClick={() => setExpandido(false)}
+            sx={{ textTransform: 'none', color: 'text.secondary', fontSize: 12 }}
+          >
+            Colapsar (mostrando {n})
+          </Button>
+        </Box>
       </Box>
     )
   }
 
-  // Dividir en 2 columnas para tablas grandes
-  const mitad = Math.ceil(n / 2)
-  const col1 = Array.from({ length: mitad }, (_, i) => i)
-  const col2 = Array.from({ length: n - mitad }, (_, i) => i + mitad)
-
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, maxHeight: 520, overflowY: 'auto' }}>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-        {col1.map(i => renderFila(i))}
+    <Box>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, maxHeight: 480, overflowY: 'auto', pr: 0.5 }}>
+        {renderFilas()}
       </Box>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-        {col2.map(i => renderFila(i))}
-      </Box>
+
+      {usarCompacto && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1.5 }}>
+          <Button
+            size="small"
+            variant="text"
+            startIcon={expandido ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+            onClick={() => setExpandido(v => !v)}
+            sx={{ textTransform: 'none', color: 'text.secondary', fontSize: 12 }}
+          >
+            {expandido
+              ? `Colapsar (mostrando ${n})`
+              : `Ver todo (${n} posiciones)`}
+          </Button>
+        </Box>
+      )}
     </Box>
   )
 }

@@ -150,7 +150,7 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => 
                   error={!!errors.longitud}
                   helperText={
                     errors.longitud?.message ||
-                    `Longitud ${longitudActual} → valores de ${min} a ${max}`
+                    `Longitud ${longitudActual} → claves de ${min} a ${max}`
                   }
                   slotProps={{ htmlInput: { min: 1, max: 4 } }}
                 />
@@ -173,7 +173,7 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => 
                           label="Función Hash *"
                           value={field.value || 'mod'}
                         >
-                          <MenuItem value="mod">Función Hash Mod (Módulo: valor % N)</MenuItem>
+                          <MenuItem value="mod">Función Hash Mod (Módulo: clave % N)</MenuItem>
                           <MenuItem value="cuadrado">Función Cuadrado (Centro al Cuadrado / Mid-Square)</MenuItem>
                           <MenuItem value="plegamiento">Plegamiento (Folding: suma de bloques)</MenuItem>
                           <MenuItem value="truncamiento">Truncamiento (Truncation: selección de dígitos)</MenuItem>

@@ -61,7 +61,7 @@ export const CollisionDialog: React.FC<CollisionDialogProps> = ({
     anidados: {
       nombre: 'Arreglos Anidados (Encadenamiento)',
       pseudo: PSEUDO_ENCADENAMIENTO,
-      desc: 'El valor se inserta al final del arreglo o lista anidada en la celda original.',
+      desc: 'El clave se inserta al final del arreglo o lista anidada en la celda original.',
     },
     lineal: {
       nombre: 'Prueba Lineal (Linear Probing)',
@@ -81,7 +81,7 @@ export const CollisionDialog: React.FC<CollisionDialogProps> = ({
   }[resolutor] || {
     nombre: 'Arreglos Anidados',
     pseudo: PSEUDO_ENCADENAMIENTO,
-    desc: 'Encadenando valor.',
+    desc: 'Encadenando clave.',
   }
 
   return (
@@ -126,7 +126,7 @@ export const CollisionDialog: React.FC<CollisionDialogProps> = ({
           }}
         >
           <Typography variant="body2">
-            El valor <strong>{valorInsertado}</strong> colisiona en la posición base{' '}
+            El clave <strong>{valorInsertado}</strong> colisiona en la posición base{' '}
             <strong>{indice}</strong> (ocupada). Resolviendo mediante{' '}
             <strong>{infoResolutor.nombre}</strong>: {infoResolutor.desc}
           </Typography>

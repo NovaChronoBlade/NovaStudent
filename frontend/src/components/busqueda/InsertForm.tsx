@@ -77,7 +77,7 @@ export const InsertForm: React.FC<InsertFormProps> = ({
         <Box sx={{ flexGrow: 1 }}>
           <TextField
             {...register('valor')}
-            label="Valor a insertar"
+            label="Clave a insertar"
             type="number"
             size="small"
             fullWidth

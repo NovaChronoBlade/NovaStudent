@@ -20,7 +20,7 @@ import { lightTheme, darkTheme } from './theme/theme'
 import { Dashboard } from './pages/Dashboard'
 import { SearchModule } from './pages/SearchModule'
 import { GraphDemo } from './GraphDemo'
-import { HuffmanPage } from './huffman/HuffmanPage'
+// import { HuffmanPage } from './huffman/HuffmanPage'
 
 type ModuloActivo = 'dashboard' | 'busqueda' | 'grafos' | 'huffman'
 
@@ -164,9 +164,9 @@ function App() {
             </Container>
           )}
 
-          {moduloActivo === 'huffman' && (
+          {/* {moduloActivo === 'huffman' && (
             <HuffmanPage onVolver={() => setModuloActivo('dashboard')} />
-          )}
+          )} */}
         </Box>
 
         {/* Footer */}

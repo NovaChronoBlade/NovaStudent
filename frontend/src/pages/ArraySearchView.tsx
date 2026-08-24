@@ -32,7 +32,6 @@ import type { ConfigEstructura, EtapaVista, PasoSecuencial, PasoBinaria, TemaAlg
 import {
   insertarOrdenado,
   eliminarDelArreglo,
-  editarEnArreglo,
   generarAleatorios,
 } from '../algorithms/busqueda'
 
@@ -144,13 +143,6 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
     showSnack('Duplicados eliminados.', 'success')
   }
 
-
-  const handleEditarArray = (viejo: number, nuevo: number) => {
-    const newSlots = editarEnArreglo(slots, viejo, nuevo)
-    setSlots(newSlots)
-    checkAdvertencias(newSlots)
-    setPasoActual(undefined)
-  }
 
   const handleEliminarArray = (valor: number) => {
     const newSlots = eliminarDelArreglo(slots, valor)
@@ -339,7 +331,6 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
                     tipo={tipo}
                     config={config!}
                     slots={slots}
-                    onEditarArray={handleEditarArray}
                     onEliminarArray={handleEliminarArray}
                     onLimpiarTodo={handleLimpiarTodo}
                     onPasoChange={(p) => setPasoActual(p as PasoSecuencial | PasoBinaria | undefined)}

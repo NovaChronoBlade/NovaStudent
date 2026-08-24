@@ -28,12 +28,10 @@ import {
   type AlertColor,
 } from '@mui/material'
 import SearchIcon from '@mui/icons-material/Search'
-import EditIcon from '@mui/icons-material/Edit'
 import DeleteIcon from '@mui/icons-material/Delete'
 import { SimulationControls } from '../shared/SimulationControls'
-import { CodePanel } from '../shared/CodePanel'
 import { useSimulation } from '../shared/useSimulation'
-import { rangoSegunLongitud, PSEUDO_SECUENCIAL, PSEUDO_BINARIA, PSEUDO_HASH } from '../../algorithms/types'
+import { rangoSegunLongitud} from '../../algorithms/types'
 import type { TemaAlgoritmo, PasoSecuencial, PasoBinaria, PasoHash, ConfigEstructura } from '../../algorithms/types'
 import { busquedaSecuencial, busquedaBinaria } from '../../algorithms/busqueda'
 import { generarPasosBusquedaHash } from '../../algorithms/hashing'
@@ -50,7 +48,6 @@ interface OperationsPanelProps {
   tabla?: number[][]
   onEditarArray?: (viejo: number, nuevo: number) => void
   onEliminarArray?: (valor: number) => void
-  onEditarHash?: (viejo: number, nuevo: number) => void
   onEliminarHash?: (valor: number) => void
   onLimpiarTodo?: () => void
   onPasoChange?: (paso: PasoSecuencial | PasoBinaria | PasoHash | undefined) => void
@@ -70,9 +67,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   config,
   slots = [],
   tabla = [],
-  onEditarArray,
   onEliminarArray,
-  onEditarHash,
   onEliminarHash,
   onLimpiarTodo,
   onPasoChange,
@@ -137,34 +132,6 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
     setBusquedaActiva(true)
   }
 
-  const pseudocodigo = tipo === 'secuencial' ? PSEUDO_SECUENCIAL
-    : tipo === 'binaria' ? PSEUDO_BINARIA
-    : PSEUDO_HASH
-
-  // ----- EDITAR -----
-  const [editViejo, setEditViejo] = useState<number | ''>('')
-  interface EditData { nuevo: string | number }
-  const editSchema = useMemo(() => z.object({
-    nuevo: z.union([z.string(), z.number()]).transform(v => Number(v)).pipe(
-      z.number().int().min(vMin, `Min ${vMin}`).max(vMax, `Max ${vMax}`)
-    ),
-  }), [vMin, vMax])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const editForm = useForm<EditData>({ resolver: zodResolver(editSchema) as any })
-
-  const handleEditar = (data: EditData) => {
-    const nuevoNum = Number(data.nuevo)
-    if (editViejo === '') { showSnack('Selecciona el valor a editar.', 'warning'); return }
-    if (valoresExistentes.includes(nuevoNum)) {
-      showSnack(`El valor ${nuevoNum} ya existe en la estructura.`, 'warning'); return
-    }
-    if (tipo === 'hashing') onEditarHash?.(editViejo as number, nuevoNum)
-    else onEditarArray?.(editViejo as number, nuevoNum)
-    showSnack(`Valor ${editViejo} editado a ${nuevoNum}.`, 'success')
-    setEditViejo('')
-    editForm.reset()
-  }
-
   // ----- ELIMINAR -----
   const [eliminarVal, setEliminarVal] = useState<number | ''>('')
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -192,7 +159,6 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
         indicatorColor="secondary"
       >
         <Tab value="buscar"   icon={<SearchIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Buscar" />
-        <Tab value="editar"   icon={<EditIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Editar" />
         <Tab value="eliminar" icon={<DeleteIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Eliminar" />
       </Tabs>
 
@@ -265,69 +231,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
                 onSetReproduciendo={sim.setReproduciendo}
                 onSetVelocidad={sim.setVelocidad}
               />
-
-              {/* Pseudocódigo */}
-              <Box sx={{ mt: 2 }}>
-                <CodePanel
-                  titulo={tipo === 'secuencial' ? 'Búsqueda Secuencial' : tipo === 'binaria' ? 'Búsqueda Binaria' : 'Hash Módulo'}
-                  lineas={pseudocodigo}
-                  lineaActiva={pasoActualBusqueda && 'lineaPseudocodigo' in pasoActualBusqueda
-                    ? pasoActualBusqueda.lineaPseudocodigo : undefined}
-                />
-              </Box>
             </Box>
-          )}
-        </Box>
-      )}
-
-      {/* ── EDITAR ── */}
-      {tabOp === 'editar' && (
-        <Box component="form" onSubmit={editForm.handleSubmit(handleEditar)}>
-          {valoresExistentes.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
-              No hay valores en la estructura para editar.
-            </Typography>
-          ) : (
-            <Stack sx={{ gap: 2 }}>
-              <Box>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>
-                  Valor a reemplazar:
-                </Typography>
-                <Select
-                  value={editViejo}
-                  onChange={e => setEditViejo(e.target.value as number)}
-                  size="small"
-                  displayEmpty
-                  sx={{ minWidth: 150 }}
-                >
-                  <MenuItem value="" disabled>Seleccionar…</MenuItem>
-                  {valoresExistentes.map(v => (
-                    <MenuItem key={v} value={v}>{v}</MenuItem>
-                  ))}
-                </Select>
-              </Box>
-
-              <TextField
-                {...editForm.register('nuevo')}
-                label="Nuevo valor"
-                type="number"
-                size="small"
-                error={!!editForm.formState.errors.nuevo}
-                helperText={editForm.formState.errors.nuevo?.message || `Rango: ${vMin}–${vMax}`}
-                sx={{ maxWidth: 200 }}
-              />
-
-              <Button
-                type="submit"
-                variant="contained"
-                color="primary"
-                startIcon={<EditIcon />}
-                disabled={editViejo === ''}
-                sx={{ textTransform: 'none', fontWeight: 600, alignSelf: 'flex-start' }}
-              >
-                Guardar cambio
-              </Button>
-            </Stack>
           )}
         </Box>
       )}

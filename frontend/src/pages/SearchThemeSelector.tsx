@@ -9,7 +9,6 @@ import {
   Card,
   CardActionArea,
   CardContent,
-  Chip,
   Container,
   Stack,
   Typography,
@@ -21,11 +20,13 @@ import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined'
 import HubIcon from '@mui/icons-material/Hub'
 import SchemaIcon from '@mui/icons-material/Schema'
 import HelpOutlinedIcon from '@mui/icons-material/HelpOutlined'
+import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import type { TemaAlgoritmo } from '../algorithms/types'
 
 interface SearchThemeSelectorProps {
   onSeleccionar: (tema: TemaAlgoritmo) => void
   onAyuda: () => void
+  onVolver?: () => void
 }
 
 const TEMAS_PRINCIPALES: {
@@ -124,9 +125,25 @@ const TEMAS_RESIDUOS: {
 export const SearchThemeSelector: React.FC<SearchThemeSelectorProps> = ({
   onSeleccionar,
   onAyuda,
+  onVolver,
 }) => {
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
+      {/* Botón superior de regreso a categorías */}
+      {onVolver && (
+        <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 2.5 }}>
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<ArrowBackIcon />}
+            onClick={onVolver}
+            sx={{ textTransform: 'none', fontWeight: 600 }}
+          >
+            Volver a Categorías
+          </Button>
+        </Stack>
+      )}
+
       {/* Header */}
       <Stack sx={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', mb: 5 }}>
         <Box>
@@ -182,50 +199,11 @@ export const SearchThemeSelector: React.FC<SearchThemeSelectorProps> = ({
               sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', alignItems: 'stretch', p: 0 }}
             >
               {/* Banner de color */}
-              <Box
-                sx={{
-                  bgcolor: tema.color,
-                  p: 3,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  borderRadius: '10px 10px 0 0',
-                }}
-              >
-                <Box sx={{ color: '#fff' }}>{tema.icon}</Box>
-                <Chip
-                  label={tema.complejidad}
-                  size="small"
-                  sx={{
-                    bgcolor: 'rgba(255,255,255,0.2)',
-                    color: '#fff',
-                    fontFamily: 'var(--font-mono)',
-                    fontWeight: 700,
-                    fontSize: 13,
-                  }}
-                />
-              </Box>
 
               <CardContent sx={{ flexGrow: 1, p: 3 }}>
                 <Typography variant="h6" sx={{ fontFamily: 'var(--font-title)', color: 'primary.main', mb: 0.25 }}>
                   {tema.titulo}
                 </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5, fontStyle: 'italic' }}>
-                  {tema.subtitulo}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  {tema.descripcion}
-                </Typography>
-
-                {tema.detalles && (
-                  <Stack spacing={0.5} sx={{ pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
-                    {tema.detalles.map((det, idx) => (
-                      <Typography key={idx} variant="caption" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        • {det}
-                      </Typography>
-                    ))}
-                  </Stack>
-                )}
               </CardContent>
             </CardActionArea>
 
@@ -279,50 +257,11 @@ export const SearchThemeSelector: React.FC<SearchThemeSelectorProps> = ({
               onClick={() => onSeleccionar(tema.id)}
               sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', alignItems: 'stretch', p: 0 }}
             >
-              <Box
-                sx={{
-                  bgcolor: tema.color,
-                  p: 3,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  borderRadius: '10px 10px 0 0',
-                }}
-              >
-                <Box sx={{ color: '#fff' }}>{tema.icon}</Box>
-                <Chip
-                  label={tema.complejidad}
-                  size="small"
-                  sx={{
-                    bgcolor: 'rgba(255,255,255,0.2)',
-                    color: '#fff',
-                    fontFamily: 'var(--font-mono)',
-                    fontWeight: 700,
-                    fontSize: 13,
-                  }}
-                />
-              </Box>
 
               <CardContent sx={{ flexGrow: 1, p: 3 }}>
                 <Typography variant="h6" sx={{ fontFamily: 'var(--font-title)', color: 'primary.main', mb: 0.25 }}>
                   {tema.titulo}
                 </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5, fontStyle: 'italic' }}>
-                  {tema.subtitulo}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  {tema.descripcion}
-                </Typography>
-
-                {tema.detalles && (
-                  <Stack spacing={0.5} sx={{ pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
-                    {tema.detalles.map((det, idx) => (
-                      <Typography key={idx} variant="caption" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        • {det}
-                      </Typography>
-                    ))}
-                  </Stack>
-                )}
               </CardContent>
             </CardActionArea>
 

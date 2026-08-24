@@ -10,7 +10,6 @@ import {
   Card,
   CardContent,
   Container,
-  Divider,
   IconButton,
   Snackbar,
   Stack,
@@ -34,7 +33,6 @@ import {
   tablaVacia,
   insertarEnTabla,
   eliminarDeTabla,
-  editarEnTabla,
   generarAleatoriosHash,
   generarPasosInsertHash,
   generarPasosColision,
@@ -144,15 +142,6 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
     showSnack(`Se insertaron ${nuevos.length} valores aleatorios.`, 'success')
   }
 
-  const handleEditarHash = (viejo: number, nuevo: number) => {
-    if (!config) return
-    const fHash = config.funcionHash || 'mod'
-    const resol = config.resolutor || 'anidados'
-    const len = config.longitud || 2
-    const nuevaTabla = editarEnTabla(tabla, viejo, nuevo, fHash, resol, len)
-    setTabla(nuevaTabla)
-  }
-
   const handleEliminarHash = (valor: number) => {
     if (!config) return
     const fHash = config.funcionHash || 'mod'
@@ -204,13 +193,6 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
     cuadrado: 'Centro al Cuadrado (Mid-Square)',
     plegamiento: 'Plegamiento (Folding)',
     truncamiento: 'Truncamiento (Truncation)',
-  }
-
-  const formulaFuncionHash: Record<string, string> = {
-    mod: `h(k) = k mod ${config?.n ?? 'N'}`,
-    cuadrado: `h(k) = centro(k²) mod ${config?.n ?? 'N'}`,
-    plegamiento: `h(k) = sumaBloques(k) mod ${config?.n ?? 'N'}`,
-    truncamiento: `h(k) = truncar(k) mod ${config?.n ?? 'N'}`,
   }
 
   const nombreResolutor: Record<string, string> = {
@@ -353,61 +335,12 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
                     tipo="hashing"
                     config={config!}
                     tabla={tabla}
-                    onEditarHash={handleEditarHash}
                     onEliminarHash={handleEliminarHash}
                     onLimpiarTodo={handleLimpiarTodo}
                     onPasoChange={(p) => setPasoHash(p as PasoHash | undefined)}
                   />
                 </CardContent>
               </Card>
-          </Box>
-
-          {/* Columna lateral: Complejidad */}
-          <Box>
-            <Card sx={{ position: 'sticky', top: 16 }}>
-              <CardContent>
-                <Typography variant="h6" color="primary.main" sx={{ mb: 2 }}>
-                  Complejidad
-                </Typography>
-                <Stack sx={{ gap: 1.5 }}>
-                  {[
-                    { label: 'Insertar (prom.)', valor: 'O(1)' },
-                    { label: 'Buscar (prom.)', valor: 'O(1)' },
-                    { label: 'Eliminar (prom.)', valor: 'O(1)' },
-                    { label: 'Peor caso', valor: 'O(n)' },
-                    { label: 'Espacio', valor: `O(n + ${config?.n ?? 'N'})` },
-                  ].map(({ label, valor }) => (
-                    <Box key={label} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Typography variant="body2" color="text.secondary">{label}</Typography>
-                      <Typography variant="body1" sx={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'secondary.main' }}>
-                        {valor}
-                      </Typography>
-                    </Box>
-                  ))}
-                </Stack>
-                <Divider sx={{ my: 2 }} />
-                <Typography variant="subtitle2" color="primary.main" sx={{ mb: 1 }}>
-                  Función hash usada
-                </Typography>
-                <Typography
-                  sx={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 13,
-                    bgcolor: 'rgba(30,39,97,0.06)',
-                    p: 1.5,
-                    borderRadius: 2,
-                    color: 'primary.main',
-                    fontWeight: 700,
-                  }}
-                >
-                  {formulaFuncionHash[fHashActiva]}
-                </Typography>
-                <Divider sx={{ my: 2 }} />
-                <Typography variant="caption" color="text.secondary">
-                  Factor de carga λ = n/N. Rendimiento óptimo con λ &lt; 0.7.
-                </Typography>
-              </CardContent>
-            </Card>
           </Box>
         </Box>
       </Container>

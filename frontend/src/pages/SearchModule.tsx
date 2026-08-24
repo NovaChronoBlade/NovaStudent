@@ -1,65 +1,84 @@
 /**
- * SearchModule — Router interno del Módulo de Búsqueda.
- * Gestiona la navegación entre:
- *   1. SearchThemeSelector (tarjetas de selección)
- *   2. ArraySearchView (secuencial o binaria)
- *   3. HashingView
- *
- * El botón "Volver" de los sub-componentes llama a handleVolver(),
- * que regresa a SearchThemeSelector sin reiniciar el flujo completo de App.
+ * SearchModule — Router del Módulo de Búsqueda.
+ * Gestiona la navegación jerárquica:
+ *   1. SearchCategorySelector (página intermedia: Búsquedas Internas vs Búsquedas Externas)
+ *   2. Si elige "Búsquedas Internas":
+ *      - SearchThemeSelector (tarjetas de técnicas internas: Secuencial, Binaria, Hashing, Residuos)
+ *      - ArraySearchView (Secuencial o Binaria)
+ *      - HashingView
+ *      - HuffmanView
+ *   3. Si elige "Búsquedas Externas":
+ *      - ExternalSearchView (métodos e indexación en memoria secundaria)
  */
 import React, { useState } from 'react'
+import { SearchCategorySelector, type CategoriaBusqueda } from './SearchCategorySelector'
 import { SearchThemeSelector } from './SearchThemeSelector'
 import { ArraySearchView } from './ArraySearchView'
 import { HashingView } from './HashingView'
 import { HuffmanView } from './HuffmanView'
+import { ExternalSearchView } from './ExternalSearchView'
 import { HelpDialog } from '../components/busqueda/HelpDialog'
 import type { TemaAlgoritmo } from '../algorithms/types'
 
 interface SearchModuleProps {
-  onVolverAlInicio: () => void   // disponible para navegación futura desde sub-vistas
+  onVolverAlInicio: () => void
 }
 
-export const SearchModule: React.FC<SearchModuleProps> = () => {
+export const SearchModule: React.FC<SearchModuleProps> = ({ onVolverAlInicio }) => {
+  const [categoriaActiva, setCategoriaActiva] = useState<CategoriaBusqueda | null>(null)
   const [temaActivo, setTemaActivo] = useState<TemaAlgoritmo | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
 
-  const handleSeleccionar = (tema: TemaAlgoritmo) => {
-    setTemaActivo(tema)
+  // 1. Pantalla Intermedia: Selección de Categoría (Internas vs Externas)
+  if (categoriaActiva === null) {
+    return (
+      <SearchCategorySelector
+        onSeleccionarCategoria={(cat) => setCategoriaActiva(cat)}
+        onVolverAlDashboard={onVolverAlInicio}
+      />
+    )
   }
 
-  const handleVolver = () => {
-    setTemaActivo(null) // regresa al selector de tarjetas
+  // 2. Búsquedas Externas
+  if (categoriaActiva === 'externas') {
+    return <ExternalSearchView onVolver={() => setCategoriaActiva(null)} />
   }
 
+  // 3. Búsquedas Internas: Selector de Técnicas
   if (temaActivo === null) {
     return (
       <>
         <SearchThemeSelector
-          onSeleccionar={handleSeleccionar}
+          onSeleccionar={(tema) => setTemaActivo(tema)}
           onAyuda={() => setHelpOpen(true)}
+          onVolver={() => setCategoriaActiva(null)}
         />
         <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} tipoInicial="secuencial" />
       </>
     )
   }
 
+  // 4. Búsquedas Internas: Vista interactiva del algoritmo seleccionado
+  const handleVolverATemasInternos = () => {
+    setTemaActivo(null)
+  }
+
   if (temaActivo === 'secuencial' || temaActivo === 'binaria') {
-    return <ArraySearchView tipo={temaActivo} onVolver={handleVolver} />
+    return <ArraySearchView tipo={temaActivo} onVolver={handleVolverATemasInternos} />
   }
 
   if (temaActivo === 'hashing') {
-    return <HashingView onVolver={handleVolver} />
+    return <HashingView onVolver={handleVolverATemasInternos} />
   }
 
   if (temaActivo === 'huffman') {
-    return <HuffmanView onVolver={handleVolver} />
+    return <HuffmanView onVolver={handleVolverATemasInternos} />
   }
 
   return (
     <div style={{ textAlign: 'center', padding: '50px' }}>
       <h2>Módulo en construcción: {temaActivo}</h2>
-      <button onClick={handleVolver}>Volver</button>
+      <button onClick={handleVolverATemasInternos}>Volver</button>
     </div>
   )
 }

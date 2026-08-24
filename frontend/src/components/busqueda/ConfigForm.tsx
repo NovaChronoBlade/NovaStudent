@@ -21,7 +21,6 @@ import {
   Typography,
 } from '@mui/material'
 import SettingsIcon from '@mui/icons-material/Settings'
-import HelpOutlinedIcon from '@mui/icons-material/HelpOutlined'
 import type {
   ConfigEstructura,
   TemaAlgoritmo,
@@ -61,7 +60,7 @@ const buildSchema = () =>
     resolutor: z.string().optional(),
   })
 
-export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar, onAyuda }) => {
+export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => {
   const esHash = tipo === 'hashing'
 
   const {
@@ -94,21 +93,12 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar, onAyu
   }
 
   const titulos: Record<TemaAlgoritmo, string> = {
-    secuencial: 'Búsqueda Lineal',
+    secuencial: 'Búsqueda Secuencial',
     binaria: 'Búsqueda Binaria',
     hashing: 'Transformación de Claves (Hashing)',
     huffman: 'Árbol de Huffman',
     arbol_digital: 'Árbol Digital',
     arbol_residuo: 'Árbol por Residuos',
-  }
-
-  const descripciones: Record<TemaAlgoritmo, string> = {
-    secuencial: 'Recorre el arreglo elemento por elemento hasta encontrar el valor o agotarlo.',
-    binaria: 'Requiere arreglo ordenado. Divide el espacio de búsqueda a la mitad en cada paso (O(log n)).',
-    hashing: 'Transforma una clave directamente en una dirección usando funciones matematicas y resolviendo colisiones.',
-    huffman: 'Codificación de longitud variable basada en frecuencias para compresión de datos.',
-    arbol_digital: 'Árbol de búsqueda basado en bits (trie).',
-    arbol_residuo: 'Árbol de búsqueda basado en residuos de hashing.',
   }
 
   return (
@@ -128,33 +118,8 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar, onAyu
                 {titulos[tipo]}
               </Typography>
             </Box>
-            <Button
-              size="small"
-              variant="text"
-              startIcon={<HelpOutlinedIcon />}
-              onClick={onAyuda}
-              sx={{ textTransform: 'none', mt: 0.5 }}
-            >
-              Ayuda
-            </Button>
-          </Stack>
 
-          {/* Descripción del algoritmo */}
-          <Box
-            sx={{
-              bgcolor: 'rgba(0,194,168,0.07)',
-              border: '1px solid',
-              borderColor: 'secondary.main',
-              borderRadius: 2,
-              px: 2,
-              py: 1.5,
-              mb: 3,
-            }}
-          >
-            <Typography variant="body2" sx={{ color: 'text.primary' }}>
-              {descripciones[tipo]}
-            </Typography>
-          </Box>
+          </Stack>
 
           {/* Formulario */}
           <Box component="form" onSubmit={handleSubmit(onSubmit)}>
@@ -175,11 +140,11 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar, onAyu
                 />
               </Box>
 
-              {/* Longitud del valor */}
+              {/* Longitud de la clave */}
               <Box>
                 <TextField
                   {...register('longitud')}
-                  label="Longitud del valor (dígitos)"
+                  label="Longitud de la clave"
                   type="number"
                   fullWidth
                   error={!!errors.longitud}

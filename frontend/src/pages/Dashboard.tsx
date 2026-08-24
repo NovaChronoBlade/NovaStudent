@@ -13,7 +13,6 @@ import {
 import SearchIcon from '@mui/icons-material/Search'
 import AccountTreeIcon from '@mui/icons-material/AccountTree'
 import LayersIcon from '@mui/icons-material/Layers'
-import ForestIcon from '@mui/icons-material/Forest'
 
 type ModuloActivo = 'dashboard' | 'busqueda' | 'grafos' | 'huffman'
 
@@ -36,7 +35,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
             mb: 2,
           }}
         >
-          NovaStudent Pro
+           Ciencias II
         </Typography>
         <Typography
           variant="body1"
@@ -86,21 +85,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
                     <SearchIcon sx={{ fontSize: 32 }} />
                   </Box>
                   <Typography variant="h5" color="primary.main" sx={{ fontWeight: 700 }}>
-                    Búsquedas Internas
+                    Búsquedas 
                   </Typography>
                 </Stack>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  Visualización interactiva de Búsqueda Lineal, Búsqueda Binaria y Transformación de Claves (Funciones Hash: Mod, Cuadrado, Plegamiento, Truncamiento; y Colisiones: Prueba Lineal, Cuadrática, Doble Hash y Arreglos Anidados).
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                  ✓ Búsqueda Lineal y Binaria
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                  ✓ Hashing / Transformación de Claves
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                  ✓ Solución de colisiones y pseudocódigo
-                </Typography>
+
               </CardContent>
             </CardActionArea>
             <Box sx={{ p: 2, pt: 0 }}>
@@ -111,7 +99,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
                 onClick={() => onSelectModulo('busqueda')}
                 sx={{ color: '#fff', textTransform: 'none', fontWeight: 600 }}
               >
-                Ingresar al Módulo
+                Ingresar
               </Button>
             </Box>
           </Card>
@@ -150,21 +138,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
                     <AccountTreeIcon sx={{ fontSize: 32 }} />
                   </Box>
                   <Typography variant="h5" color="primary.main" sx={{ fontWeight: 700 }}>
-                    Módulo de Grafos
+                    Grafos
                   </Typography>
                 </Stack>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  Visualiza algoritmos en grafos interactivos. Experimenta con el Árbol de Expansión Mínima (Kruskal) y arrastra los nodos libremente.
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                  ✓ Layout automático con Dagre
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                  ✓ Grafo interactivo arrastrable
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                  ✓ Simulación paso a paso con reproductor
-                </Typography>
               </CardContent>
             </CardActionArea>
             <Box sx={{ p: 2, pt: 0 }}>
@@ -175,77 +151,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
                 onClick={() => onSelectModulo('grafos')}
                 sx={{ textTransform: 'none', fontWeight: 600 }}
               >
-                Ingresar al Módulo
+                Ingresar
               </Button>
             </Box>
           </Card>
         </Grid>
 
-        {/* Módulo Huffman */}
-        <Grid size={{ xs: 12, md: 4 }}>
-          <Card
-            sx={{
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              p: 2,
-              border: '2px solid',
-              borderColor: 'secondary.main',
-              '&:hover': {
-                transform: 'translateY(-4px)',
-                boxShadow: 'var(--shadow-lg)',
-              },
-            }}
-          >
-            <CardActionArea onClick={() => onSelectModulo('huffman')} sx={{ p: 2 }}>
-              <CardContent sx={{ p: 0 }}>
-                <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 3 }}>
-                  <Box
-                    sx={{
-                      width: 56,
-                      height: 56,
-                      borderRadius: '50%',
-                      bgcolor: 'secondary.main',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#ffffff',
-                    }}
-                  >
-                    <ForestIcon sx={{ fontSize: 32 }} />
-                  </Box>
-                  <Typography variant="h5" color="primary.main" sx={{ fontWeight: 700 }}>
-                    Árboles de Huffman
-                  </Typography>
-                </Stack>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  Visualiza paso a paso el proceso de codificación de Huffman: tabla de frecuencias, combinación de nodos, árbol binario y métricas de compresión.
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                  ✓ Tabla de frecuencias y probabilidades
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                  ✓ Proceso de fusión paso a paso
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                  ✓ Árbol visual interactivo + códigos binarios
-                </Typography>
-              </CardContent>
-            </CardActionArea>
-            <Box sx={{ p: 2, pt: 0 }}>
-              <Button
-                variant="contained"
-                color="secondary"
-                fullWidth
-                onClick={() => onSelectModulo('huffman')}
-                sx={{ color: '#fff', textTransform: 'none', fontWeight: 600 }}
-              >
-                Ingresar al Módulo
-              </Button>
-            </Box>
-          </Card>
-        </Grid>
       </Grid>
 
       {/* Características del Sistema */}

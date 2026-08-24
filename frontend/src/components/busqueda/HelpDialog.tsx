@@ -27,6 +27,9 @@ const TEORIA: Record<TemaAlgoritmo, string> = {
   secuencial: secuencialHelp,
   binaria: binariaHelp,
   hashing: hashingHelp,
+  huffman: '# Árbol de Huffman\n\nCodificación de longitud variable para compresión de datos.',
+  arbol_digital: '# Árbol Digital\n\nEstructura de búsqueda basada en bits.',
+  arbol_residuo: '# Árbol por Residuos\n\nÁrbol de búsqueda basado en residuos de hashing.',
 }
 
 // ---------------------------------------------------------------------------

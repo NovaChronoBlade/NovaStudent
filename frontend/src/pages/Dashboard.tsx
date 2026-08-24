@@ -13,9 +13,12 @@ import {
 import SearchIcon from '@mui/icons-material/Search'
 import AccountTreeIcon from '@mui/icons-material/AccountTree'
 import LayersIcon from '@mui/icons-material/Layers'
+import ForestIcon from '@mui/icons-material/Forest'
+
+type ModuloActivo = 'dashboard' | 'busqueda' | 'grafos' | 'huffman'
 
 interface DashboardProps {
-  onSelectModulo: (modulo: 'dashboard' | 'busqueda' | 'grafos') => void
+  onSelectModulo: (modulo: ModuloActivo) => void
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
@@ -51,7 +54,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
       {/* Grid de Módulos */}
       <Grid container spacing={4} sx={{ justifyContent: 'center' }}>
         {/* Módulo Búsqueda y Hashing */}
-        <Grid size={{ xs: 12, md: 6 }}>
+        <Grid size={{ xs: 12, md: 4 }}>
           <Card
             sx={{
               height: '100%',
@@ -114,8 +117,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
           </Card>
         </Grid>
 
-        {/* Módulo Grafos (Cytoscape.js demo / Kruskal) */}
-        <Grid size={{ xs: 12, md: 6 }}>
+        {/* Módulo Grafos (Kruskal) */}
+        <Grid size={{ xs: 12, md: 4 }}>
           <Card
             sx={{
               height: '100%',
@@ -171,6 +174,72 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
                 fullWidth
                 onClick={() => onSelectModulo('grafos')}
                 sx={{ textTransform: 'none', fontWeight: 600 }}
+              >
+                Ingresar al Módulo
+              </Button>
+            </Box>
+          </Card>
+        </Grid>
+
+        {/* Módulo Huffman */}
+        <Grid size={{ xs: 12, md: 4 }}>
+          <Card
+            sx={{
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              p: 2,
+              border: '2px solid',
+              borderColor: 'secondary.main',
+              '&:hover': {
+                transform: 'translateY(-4px)',
+                boxShadow: 'var(--shadow-lg)',
+              },
+            }}
+          >
+            <CardActionArea onClick={() => onSelectModulo('huffman')} sx={{ p: 2 }}>
+              <CardContent sx={{ p: 0 }}>
+                <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 3 }}>
+                  <Box
+                    sx={{
+                      width: 56,
+                      height: 56,
+                      borderRadius: '50%',
+                      bgcolor: 'secondary.main',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#ffffff',
+                    }}
+                  >
+                    <ForestIcon sx={{ fontSize: 32 }} />
+                  </Box>
+                  <Typography variant="h5" color="primary.main" sx={{ fontWeight: 700 }}>
+                    Árboles de Huffman
+                  </Typography>
+                </Stack>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                  Visualiza paso a paso el proceso de codificación de Huffman: tabla de frecuencias, combinación de nodos, árbol binario y métricas de compresión.
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                  ✓ Tabla de frecuencias y probabilidades
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                  ✓ Proceso de fusión paso a paso
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  ✓ Árbol visual interactivo + códigos binarios
+                </Typography>
+              </CardContent>
+            </CardActionArea>
+            <Box sx={{ p: 2, pt: 0 }}>
+              <Button
+                variant="contained"
+                color="secondary"
+                fullWidth
+                onClick={() => onSelectModulo('huffman')}
+                sx={{ color: '#fff', textTransform: 'none', fontWeight: 600 }}
               >
                 Ingresar al Módulo
               </Button>

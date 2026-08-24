@@ -20,9 +20,12 @@ import { lightTheme, darkTheme } from './theme/theme'
 import { Dashboard } from './pages/Dashboard'
 import { SearchModule } from './pages/SearchModule'
 import { GraphDemo } from './GraphDemo'
+import { HuffmanPage } from './huffman/HuffmanPage'
+
+type ModuloActivo = 'dashboard' | 'busqueda' | 'grafos' | 'huffman'
 
 function App() {
-  const [moduloActivo, setModuloActivo] = useState<'dashboard' | 'busqueda' | 'grafos'>('dashboard')
+  const [moduloActivo, setModuloActivo] = useState<ModuloActivo>('dashboard')
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light')
 
   // Efecto para sincronizar el modo oscuro con el atributo data-theme en el documento HTML
@@ -159,6 +162,10 @@ function App() {
               </Box>
               <GraphDemo />
             </Container>
+          )}
+
+          {moduloActivo === 'huffman' && (
+            <HuffmanPage onVolver={() => setModuloActivo('dashboard')} />
           )}
         </Box>
 

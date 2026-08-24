@@ -97,12 +97,18 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar, onAyu
     secuencial: 'Búsqueda Lineal',
     binaria: 'Búsqueda Binaria',
     hashing: 'Transformación de Claves (Hashing)',
+    huffman: 'Árbol de Huffman',
+    arbol_digital: 'Árbol Digital',
+    arbol_residuo: 'Árbol por Residuos',
   }
 
   const descripciones: Record<TemaAlgoritmo, string> = {
     secuencial: 'Recorre el arreglo elemento por elemento hasta encontrar el valor o agotarlo.',
     binaria: 'Requiere arreglo ordenado. Divide el espacio de búsqueda a la mitad en cada paso (O(log n)).',
     hashing: 'Transforma una clave directamente en una dirección usando funciones matematicas y resolviendo colisiones.',
+    huffman: 'Codificación de longitud variable basada en frecuencias para compresión de datos.',
+    arbol_digital: 'Árbol de búsqueda basado en bits (trie).',
+    arbol_residuo: 'Árbol de búsqueda basado en residuos de hashing.',
   }
 
   return (

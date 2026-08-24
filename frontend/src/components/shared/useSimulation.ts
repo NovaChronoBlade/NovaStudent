@@ -43,6 +43,7 @@ export function useSimulation(maxPasos: number, intervalMsInicial = 1000): UseSi
     if (reproduciendo) {
       // Si ya llegamos al final, no iniciamos
       if (indice >= maxPasos - 1) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setReproduciendo(false)
         return
       }

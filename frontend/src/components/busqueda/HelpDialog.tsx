@@ -49,6 +49,7 @@ export const HelpDialog: React.FC<HelpDialogProps> = ({
   const [tab, setTab] = React.useState<TemaAlgoritmo>(tipoInicial)
 
   React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (open) setTab(tipoInicial)
   }, [open, tipoInicial])
 

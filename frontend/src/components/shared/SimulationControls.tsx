@@ -24,6 +24,7 @@ interface SimulationControlsProps {
   onSetIndice: (idx: number) => void
   onSetReproduciendo: (repro: boolean) => void
   onSetVelocidad: (vel: number) => void
+  initialMinimized?: boolean
 }
 
 export const SimulationControls: React.FC<SimulationControlsProps> = ({
@@ -34,8 +35,9 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
   onSetIndice,
   onSetReproduciendo,
   onSetVelocidad,
+  initialMinimized = false,
 }) => {
-  const [minimized, setMinimized] = useState(false)
+  const [minimized, setMinimized] = useState(initialMinimized)
 
   const irA = (i: number) => {
     onSetReproduciendo(false)

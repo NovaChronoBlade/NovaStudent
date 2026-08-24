@@ -206,6 +206,19 @@ export function generarPasosColision(
     i++
   }
 
+  if (i === N) {
+    const nombreResolutor =
+      resolutor === 'lineal' ? 'Prueba Lineal' :
+      resolutor === 'cuadratica' ? 'Prueba Cuadrática' : 'Doble Función Hash'
+    pasos.push({
+      indice: h0,
+      cadenaActual: [],
+      valorInsertado: valor,
+      mensaje: `No se encontró una celda libre en la secuencia de exploración de ${nombreResolutor}. La inserción no se completó.`,
+      lineaPseudocodigo: 3,
+    })
+  }
+
   return pasos
 }
 

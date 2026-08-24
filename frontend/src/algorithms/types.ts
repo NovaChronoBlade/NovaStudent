@@ -60,7 +60,7 @@ export function rangoSegunLongitud(longitud: number): { min: number; max: number
 }
 
 // --- Tipos de tema y etapa de navegación ---
-export type TemaAlgoritmo = 'secuencial' | 'binaria' | 'hashing'
+export type TemaAlgoritmo = 'secuencial' | 'binaria' | 'hashing' | 'arbol_digital' | 'arbol_residuo' | 'huffman'
 export type EtapaVista = 'config' | 'estructura' | 'operaciones'
 
 // --- Líneas de pseudocódigo por algoritmo ---

@@ -200,6 +200,7 @@ export const CollisionDialog: React.FC<CollisionDialogProps> = ({
           onSetIndice={setIndice}
           onSetReproduciendo={setReproduciendo}
           onSetVelocidad={setVelocidad}
+          initialMinimized={true}
         />
 
         {/* Botón cerrar */}

@@ -53,7 +53,7 @@ const buildNumField = (minV: number, maxV: number, label: string) =>
     z.number().int(`${label} debe ser entero`).min(minV, `Mínimo ${minV}`).max(maxV, `Máximo ${maxV}`)
   )
 
-const buildSchema = (_esHash: boolean) =>
+const buildSchema = () =>
   z.object({
     n: buildNumField(0, 1000, 'Tamaño'),
     longitud: buildNumField(1, 4, 'Longitud'),
@@ -70,9 +70,9 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar, onAyu
     watch,
     control,
     formState: { errors },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } = useForm<FormData>({
-    resolver: zodResolver(buildSchema(esHash)) as any,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolver: zodResolver(buildSchema()) as any,
     defaultValues: {
       n: 8,
       longitud: 2,

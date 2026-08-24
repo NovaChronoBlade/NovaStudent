@@ -12,6 +12,7 @@ import React, { useState } from 'react'
 import { SearchThemeSelector } from './SearchThemeSelector'
 import { ArraySearchView } from './ArraySearchView'
 import { HashingView } from './HashingView'
+import { HuffmanView } from './HuffmanView'
 import { HelpDialog } from '../components/busqueda/HelpDialog'
 import type { TemaAlgoritmo } from '../algorithms/types'
 
@@ -19,9 +20,7 @@ interface SearchModuleProps {
   onVolverAlInicio: () => void   // disponible para navegación futura desde sub-vistas
 }
 
-export const SearchModule: React.FC<SearchModuleProps> = ({
-  onVolverAlInicio: _onVolverAlInicio,  // reservado para fases futuras del MVP
-}) => {
+export const SearchModule: React.FC<SearchModuleProps> = () => {
   const [temaActivo, setTemaActivo] = useState<TemaAlgoritmo | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
 
@@ -49,5 +48,18 @@ export const SearchModule: React.FC<SearchModuleProps> = ({
     return <ArraySearchView tipo={temaActivo} onVolver={handleVolver} />
   }
 
-  return <HashingView onVolver={handleVolver} />
+  if (temaActivo === 'hashing') {
+    return <HashingView onVolver={handleVolver} />
+  }
+
+  if (temaActivo === 'huffman') {
+    return <HuffmanView onVolver={handleVolver} />
+  }
+
+  return (
+    <div style={{ textAlign: 'center', padding: '50px' }}>
+      <h2>Módulo en construcción: {temaActivo}</h2>
+      <button onClick={handleVolver}>Volver</button>
+    </div>
+  )
 }

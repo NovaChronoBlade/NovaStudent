@@ -10,8 +10,6 @@ import {
   Button,
   Card,
   CardActionArea,
-  CardContent,
-  Chip,
   Container,
   Grid,
   Stack,
@@ -20,9 +18,6 @@ import {
 import MemoryIcon from '@mui/icons-material/Memory'
 import StorageIcon from '@mui/icons-material/Storage'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
-import CheckCircleIcon from '@mui/icons-material/CheckCircle'
-import SpeedIcon from '@mui/icons-material/Speed'
-import LayersIcon from '@mui/icons-material/Layers'
 
 export type CategoriaBusqueda = 'internas' | 'externas'
 

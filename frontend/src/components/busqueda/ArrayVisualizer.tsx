@@ -15,7 +15,9 @@ type EstadoCelda =
   | 'ocupada'     // tiene valor, sin resaltar
   | 'revisando'   // valor activo en comparación (amarillo/pulse)
   | 'actual'      // valor activo de la estructura (navy)
-  | 'encontrado'  // match (teal + glow)
+  | 'encontrado'  // match de búsqueda (teal + glow)
+  | 'eliminando'  // match para eliminación (rojo + glow)
+  | 'desplazando' // elemento siendo desplazado / shift (ámbar + pulse)
   | 'descartado'  // fuera del rango activo (gris)
   | 'low'         // límite inferior binaria (navy claro)
   | 'high'        // límite superior binaria (navy claro)
@@ -46,15 +48,17 @@ function cellSize(n: number) {
 // Colores por estado (paleta docs/05-diseño-ui.md)
 // ---------------------------------------------------------------------------
 const COLORS: Record<EstadoCelda, { bg: string; text: string; border: string }> = {
-  vacia:      { bg: '#ffffff',  text: '#9AA3B2', border: '#CADCFC' },
-  ocupada:    { bg: '#F4F7FC',  text: '#20263B', border: '#CADCFC' },
-  revisando:  { bg: '#FDE9C8',  text: '#8A5A00', border: '#F5A623' },
-  actual:     { bg: '#1E2761',  text: '#ffffff',  border: '#1E2761' },
-  encontrado: { bg: '#00C2A8',  text: '#ffffff',  border: '#00C2A8' },
-  descartado: { bg: '#F0F0F0',  text: '#9AA3B2', border: '#e0e0e0' },
-  low:        { bg: '#E8ECF8',  text: '#1E2761',  border: '#1E2761' },
-  high:       { bg: '#E8ECF8',  text: '#1E2761',  border: '#1E2761' },
-  mid:        { bg: '#1E2761',  text: '#ffffff',  border: '#1E2761' },
+  vacia:       { bg: '#ffffff',  text: '#9AA3B2', border: '#CADCFC' },
+  ocupada:     { bg: '#F4F7FC',  text: '#20263B', border: '#CADCFC' },
+  revisando:   { bg: '#FDE9C8',  text: '#8A5A00', border: '#F5A623' },
+  actual:      { bg: '#1E2761',  text: '#ffffff',  border: '#1E2761' },
+  encontrado:  { bg: '#00C2A8',  text: '#ffffff',  border: '#00C2A8' },
+  eliminando:  { bg: '#FDE8E8',  text: '#9B1C1C', border: '#E02424' },
+  desplazando: { bg: '#FEF3C7',  text: '#92400E', border: '#F59E0B' },
+  descartado:  { bg: '#F0F0F0',  text: '#9AA3B2', border: '#e0e0e0' },
+  low:         { bg: '#E8ECF8',  text: '#1E2761',  border: '#1E2761' },
+  high:        { bg: '#E8ECF8',  text: '#1E2761',  border: '#1E2761' },
+  mid:         { bg: '#1E2761',  text: '#ffffff',  border: '#1E2761' },
 }
 
 // ---------------------------------------------------------------------------
@@ -66,20 +70,38 @@ export const ArrayVisualizer: React.FC<ArrayVisualizerProps> = ({
   pasoActual,
   onSlotClick,
 }) => {
-  const n = slots.length
+  // Si el paso de simulación tiene un snapshot del arreglo, usamos ese
+  const activeSlots = pasoActual?.slotsSnapshot ?? slots
+  const n = activeSlots.length
   const cell = useMemo(() => cellSize(n), [n])
 
   // Determinar el estado visual de cada celda
   const estados: EstadoCelda[] = useMemo(() => {
-    return slots.map((val, idx) => {
+    return activeSlots.map((val, idx) => {
       if (val === null) return 'vacia'
 
       if (!pasoActual) return 'ocupada'
 
+      const esEliminacion = pasoActual.tipoOperacion === 'eliminar'
+
       if (tipo === 'secuencial') {
         const paso = pasoActual as PasoSecuencial
+
+        if (esEliminacion) {
+          if (paso.fase === 'coincidencia' && paso.indiceActual === idx) {
+            return 'eliminando'
+          }
+          if (paso.fase === 'desplazamiento') {
+            if (paso.indiceDestino === idx) return 'desplazando'
+            if (paso.indiceActual === idx) return 'revisando'
+          }
+          if (paso.fase === 'completado') return 'ocupada'
+        }
+
         if (paso.indiceActual === idx) {
-          return paso.encontrado ? 'encontrado' : 'revisando'
+          return paso.encontrado
+            ? esEliminacion ? 'eliminando' : 'encontrado'
+            : 'revisando'
         }
         if (paso.indiceActual >= 0 && idx < paso.indiceActual) return 'descartado'
         return 'ocupada'
@@ -87,11 +109,25 @@ export const ArrayVisualizer: React.FC<ArrayVisualizerProps> = ({
 
       if (tipo === 'binaria') {
         const paso = pasoActual as PasoBinaria
+
+        if (esEliminacion) {
+          if (paso.fase === 'coincidencia' && paso.mid === idx) {
+            return 'eliminando'
+          }
+          if (paso.fase === 'desplazamiento') {
+            if (paso.indiceDestino === idx) return 'desplazando'
+            if (paso.mid === idx) return 'revisando'
+          }
+          if (paso.fase === 'completado') return 'ocupada'
+        }
+
         // Fuera del rango activo → descartado
         if (idx < paso.low || idx > paso.high) return 'descartado'
         // mid (puede coincidir con low o high)
         if (paso.mid >= 0 && idx === paso.mid) {
-          return paso.encontrado ? 'encontrado' : 'revisando'
+          return paso.encontrado
+            ? esEliminacion ? 'eliminando' : 'encontrado'
+            : 'revisando'
         }
         // Marcadores de límites
         if (idx === paso.low)  return 'low'
@@ -101,7 +137,7 @@ export const ArrayVisualizer: React.FC<ArrayVisualizerProps> = ({
 
       return 'ocupada'
     })
-  }, [slots, pasoActual, tipo])
+  }, [activeSlots, pasoActual, tipo])
 
   // Estado vacío explícito
   if (n === 0) {
@@ -125,8 +161,9 @@ export const ArrayVisualizer: React.FC<ArrayVisualizerProps> = ({
     )
   }
 
-  // Indicadores de low/high/mid para binaria
-  const paso = tipo === 'binaria' ? (pasoActual as PasoBinaria | undefined) : undefined
+  // Indicadores de paso
+  const pasoBinaria = tipo === 'binaria' ? (pasoActual as PasoBinaria | undefined) : undefined
+  const pasoSecuencial = tipo === 'secuencial' ? (pasoActual as PasoSecuencial | undefined) : undefined
 
   return (
     <Box sx={{ maxHeight: 400, overflowY: 'auto', overflowX: 'hidden', py: 2, px: 1 }}>
@@ -139,17 +176,58 @@ export const ArrayVisualizer: React.FC<ArrayVisualizerProps> = ({
       >
         {Array.from({ length: n }).map((_, idx) => {
             const estado = estados[idx]
-            const val = slots[idx]
+            const val = activeSlots[idx]
             const c = COLORS[estado]
             const isClickable = onSlotClick && val !== null
 
+            let indicadorTexto = ''
+            let indicadorColor = 'transparent'
+
+            if (tipo === 'binaria' && pasoBinaria) {
+              const esElim = pasoBinaria.tipoOperacion === 'eliminar'
+              if (esElim && pasoBinaria.fase === 'coincidencia' && idx === pasoBinaria.mid) {
+                indicadorTexto = 'ELIM'
+                indicadorColor = '#E02424'
+              } else if (esElim && pasoBinaria.fase === 'desplazamiento' && idx === pasoBinaria.indiceDestino) {
+                indicadorTexto = '←'
+                indicadorColor = '#F59E0B'
+              } else if (esElim && pasoBinaria.fase === 'desplazamiento' && idx === pasoBinaria.mid) {
+                indicadorTexto = 'MOVE'
+                indicadorColor = '#F59E0B'
+              } else if (idx === pasoBinaria.mid) {
+                indicadorTexto = 'MID'
+                indicadorColor = pasoBinaria.encontrado ? 'secondary.main' : 'primary.main'
+              } else if (idx === pasoBinaria.low && idx === pasoBinaria.high) {
+                indicadorTexto = 'L=H'
+                indicadorColor = 'primary.main'
+              } else if (idx === pasoBinaria.low) {
+                indicadorTexto = 'LOW'
+                indicadorColor = 'primary.main'
+              } else if (idx === pasoBinaria.high) {
+                indicadorTexto = 'HGH'
+                indicadorColor = 'primary.main'
+              }
+            } else if (tipo === 'secuencial' && pasoSecuencial) {
+              const esElim = pasoSecuencial.tipoOperacion === 'eliminar'
+              if (esElim && pasoSecuencial.fase === 'coincidencia' && idx === pasoSecuencial.indiceActual) {
+                indicadorTexto = 'ELIM'
+                indicadorColor = '#E02424'
+              } else if (esElim && pasoSecuencial.fase === 'desplazamiento' && idx === pasoSecuencial.indiceDestino) {
+                indicadorTexto = '←'
+                indicadorColor = '#F59E0B'
+              } else if (esElim && pasoSecuencial.fase === 'desplazamiento' && idx === pasoSecuencial.indiceActual) {
+                indicadorTexto = 'MOVE'
+                indicadorColor = '#F59E0B'
+              }
+            }
+
             const tooltipTitle =
-              tipo === 'binaria' && paso
-                ? idx === paso.mid
+              tipo === 'binaria' && pasoBinaria
+                ? idx === pasoBinaria.mid
                   ? 'mid (punto medio evaluado)'
-                  : idx === paso.low
+                  : idx === pasoBinaria.low
                   ? 'low (límite inferior)'
-                  : idx === paso.high
+                  : idx === pasoBinaria.high
                   ? 'high (límite superior)'
                   : ''
                 : ''
@@ -166,40 +244,20 @@ export const ArrayVisualizer: React.FC<ArrayVisualizerProps> = ({
                   cursor: isClickable ? 'pointer' : 'default',
                 }}
               >
-                {/* Indicador de estado (binaria) */}
-                {tipo === 'binaria' && paso && (
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontSize: 9,
-                      fontWeight: 700,
-                      color:
-                        idx === paso.mid && paso.encontrado
-                          ? 'secondary.main'
-                          : idx === paso.mid
-                          ? 'primary.main'
-                          : idx === paso.low || idx === paso.high
-                          ? 'primary.main'
-                          : 'transparent',
-                      mb: 0.25,
-                      height: 12,
-                      lineHeight: 1,
-                    }}
-                  >
-                    {idx === paso.mid
-                      ? 'MID'
-                      : idx === paso.low && idx !== paso.high
-                      ? 'LOW'
-                      : idx === paso.high && idx !== paso.low
-                      ? 'HGH'
-                      : idx === paso.low && idx === paso.high
-                      ? 'L=H'
-                      : ''}
-                  </Typography>
-                )}
-                {tipo === 'secuencial' && (
-                  <Box sx={{ height: 12 }} />
-                )}
+                {/* Indicador de estado */}
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontSize: 9,
+                    fontWeight: 700,
+                    color: indicadorColor,
+                    mb: 0.25,
+                    height: 12,
+                    lineHeight: 1,
+                  }}
+                >
+                  {indicadorTexto}
+                </Typography>
 
                 {/* Celda principal */}
                 <Box
@@ -219,14 +277,18 @@ export const ArrayVisualizer: React.FC<ArrayVisualizerProps> = ({
                     fontFamily: 'var(--font-mono)',
                     transition: 'all 0.3s cubic-bezier(0.4,0,0.2,1)',
                     animation:
-                      estado === 'encontrado'
+                      estado === 'encontrado' || estado === 'eliminando'
                         ? 'pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)'
-                        : estado === 'revisando' || estado === 'actual' || estado === 'mid'
+                        : estado === 'revisando' || estado === 'actual' || estado === 'mid' || estado === 'desplazando'
                         ? 'pulse 1s infinite'
                         : 'none',
                     boxShadow:
                       estado === 'encontrado'
                         ? '0 0 12px rgba(0,194,168,0.5)'
+                        : estado === 'eliminando'
+                        ? '0 0 12px rgba(224,36,36,0.55)'
+                        : estado === 'desplazando'
+                        ? '0 0 10px rgba(245,158,11,0.5)'
                         : estado === 'revisando'
                         ? '0 0 10px rgba(245,166,35,0.45)'
                         : estado === 'actual' || estado === 'mid'

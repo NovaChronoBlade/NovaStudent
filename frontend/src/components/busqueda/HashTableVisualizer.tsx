@@ -18,7 +18,8 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
   pasoActual,
   indiceResaltado,
 }) => {
-  const n = tabla.length
+  const activeTabla = pasoActual?.tablaSnapshot ?? tabla
+  const n = activeTabla.length
 
   if (n === 0) {
     return (
@@ -44,13 +45,38 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
   const indiceActivo = pasoActual?.indiceCalculado ?? indiceResaltado ?? -1
   const esColision   = pasoActual?.colision ?? false
   const esEncontrado = Boolean(pasoActual && pasoActual.mensaje.includes('✓'))
+  const esEliminacion = pasoActual?.tipoOperacion === 'eliminar'
 
   // Para tablas grandes (n > 20), usar 2 columnas
   const usarColumnas = n > 16
 
   const renderFila = (i: number) => {
-    const cadena = tabla[i]
+    const cadena = activeTabla[i]
     const esActivo = i === indiceActivo
+
+    const borderActivo = esEliminacion
+      ? esColision ? '#F5A623' : '#E02424'
+      : esColision
+      ? '#F5A623'
+      : esEncontrado
+      ? 'secondary.main'
+      : 'primary.main'
+
+    const bgActivo = esEliminacion
+      ? esColision ? 'rgba(245,166,35,0.08)' : 'rgba(224,36,36,0.08)'
+      : esColision
+      ? 'rgba(245,166,35,0.08)'
+      : esEncontrado
+      ? 'rgba(0,194,168,0.08)'
+      : 'rgba(245,166,35,0.08)'
+
+    const badgeBgActivo = esEliminacion
+      ? esColision ? '#F5A623' : '#E02424'
+      : esColision
+      ? '#F5A623'
+      : esEncontrado
+      ? 'secondary.main'
+      : '#F5A623'
 
     return (
       <Box
@@ -63,20 +89,8 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
           py: 0.75,
           borderRadius: '8px',
           border: '1px solid',
-          borderColor: esActivo
-            ? esColision
-              ? '#F5A623'
-              : esEncontrado
-              ? 'secondary.main'
-              : 'primary.main'
-            : 'divider',
-          bgcolor: esActivo
-            ? esColision
-              ? 'rgba(245,166,35,0.08)'
-              : esEncontrado
-              ? 'rgba(0,194,168,0.08)'
-              : 'rgba(245,166,35,0.08)'
-            : 'background.paper',
+          borderColor: esActivo ? borderActivo : 'divider',
+          bgcolor: esActivo ? bgActivo : 'background.paper',
           transition: 'all 0.3s ease',
           boxShadow: esActivo ? 'var(--shadow-sm)' : 'none',
         }}
@@ -90,13 +104,7 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: '6px',
-            bgcolor: esActivo
-              ? esColision
-                ? '#F5A623'
-                : esEncontrado
-                ? 'secondary.main'
-                : '#F5A623'
-              : 'action.selected',
+            bgcolor: esActivo ? badgeBgActivo : 'action.selected',
             color: esActivo ? '#fff' : 'text.primary',
             fontWeight: 700,
             fontSize: 13,
@@ -110,7 +118,7 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
         {/* Flecha */}
         <Typography
           sx={{
-            color: esActivo ? (esColision ? '#F5A623' : 'primary.main') : 'text.secondary',
+            color: esActivo ? (esColision ? '#F5A623' : esEliminacion ? '#E02424' : 'primary.main') : 'text.secondary',
             fontSize: 14,
             fontFamily: 'var(--font-mono)',
             userSelect: 'none',
@@ -130,8 +138,29 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
         ) : (
           <Stack sx={{ flexDirection: 'row', gap: 0.5, flexWrap: 'wrap' }}>
             {cadena.map((val, vi) => {
-                  const esValorActivo = esActivo && val === pasoActual?.valor
-              const esNuevo = esValorActivo && vi === cadena.length - 1 && !esEncontrado
+              const esValorActivo = esActivo && val === pasoActual?.valor
+              const esNuevo = esValorActivo && vi === cadena.length - 1 && !esEncontrado && !esEliminacion
+              const esEliminadoChip = esEliminacion && esValorActivo
+
+              const chipBg = esEliminadoChip
+                ? '#E02424'
+                : esEncontrado && esValorActivo
+                ? 'secondary.main'
+                : esNuevo
+                ? '#F5A623'
+                : 'action.hover'
+
+              const chipColor = (esEliminadoChip || esNuevo || (esActivo && esEncontrado && val === pasoActual?.valor))
+                ? '#fff'
+                : 'text.primary'
+
+              const chipBorder = esEliminadoChip
+                ? '#E02424'
+                : esEncontrado && esValorActivo
+                ? 'secondary.main'
+                : esNuevo
+                ? '#F5A623'
+                : 'transparent'
 
               return (
                 <Chip
@@ -142,18 +171,12 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
                     fontFamily: 'var(--font-mono)',
                     fontWeight: 700,
                     fontSize: 12,
-                    bgcolor: esEncontrado && esValorActivo
-                      ? 'secondary.main'
-                      : esNuevo
-                      ? '#F5A623'
-                      : 'action.hover',
-                    color: esNuevo || (esActivo && esEncontrado && val === pasoActual?.valor)
-                      ? '#fff'
-                      : 'text.primary',
+                    bgcolor: chipBg,
+                    color: chipColor,
                     border: '1px solid',
-                    borderColor: esEncontrado && esValorActivo ? 'secondary.main' : esNuevo ? '#F5A623' : 'transparent',
+                    borderColor: chipBorder,
                     animation:
-                      esEncontrado && esValorActivo
+                      esEliminadoChip || (esEncontrado && esValorActivo)
                         ? 'pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)'
                         : esValorActivo
                         ? 'pulse 1s infinite'
@@ -173,7 +196,7 @@ export const HashTableVisualizer: React.FC<HashTableVisualizerProps> = ({
   if (!usarColumnas) {
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, maxHeight: 480, overflowY: 'auto', pr: 0.5 }}>
-        {tabla.map((_, i) => renderFila(i))}
+        {activeTabla.map((_, i) => renderFila(i))}
       </Box>
     )
   }

@@ -4,12 +4,20 @@
  * El componente visual NUNCA ejecuta el algoritmo — solo consume este arreglo.
  */
 
+// --- Fases de operación ---
+export type FaseOperacion = 'busqueda' | 'coincidencia' | 'desplazamiento' | 'eliminado' | 'completado' | 'no_encontrado'
+
 // --- Búsqueda Secuencial ---
 export interface PasoSecuencial {
   indiceActual: number      // -1 = inicio/fin, >= 0 = índice evaluado
   encontrado: boolean
   mensaje: string
   lineaPseudocodigo: number
+  // Campos opcionales para animación interactiva de eliminación
+  slotsSnapshot?: (number | null)[]
+  fase?: FaseOperacion
+  indiceDestino?: number
+  tipoOperacion?: 'buscar' | 'eliminar'
 }
 
 // --- Búsqueda Binaria ---
@@ -20,6 +28,11 @@ export interface PasoBinaria {
   encontrado?: boolean
   mensaje: string
   lineaPseudocodigo: number
+  // Campos opcionales para animación interactiva de eliminación
+  slotsSnapshot?: (number | null)[]
+  fase?: FaseOperacion
+  indiceDestino?: number
+  tipoOperacion?: 'buscar' | 'eliminar'
 }
 
 // --- Hashing: método del módulo ---
@@ -29,6 +42,10 @@ export interface PasoHash {
   colision: boolean
   mensaje: string
   lineaPseudocodigo: number
+  // Campos opcionales para animación interactiva de eliminación
+  tablaSnapshot?: number[][]
+  fase?: FaseOperacion
+  tipoOperacion?: 'buscar' | 'eliminar' | 'insertar'
 }
 
 // --- Colisión: encadenamiento ---
@@ -117,3 +134,28 @@ export const PSEUDO_DOBLE = [
   { numero: 4, texto: '  i ← i + 1;  pos ← (h1 + i * h2) mod N', sangria: 1 },
   { numero: 5, texto: 'tabla[pos] ← valor  ✓', sangria: 0 },
 ]
+
+export const PSEUDO_ELIMINAR_SECUENCIAL = [
+  { numero: 1, texto: 'pos ← buscarSecuencial(arr, objetivo)', sangria: 0 },
+  { numero: 2, texto: 'si pos = −1 → retornar (no encontrado)', sangria: 0 },
+  { numero: 3, texto: 'para j ← pos hasta n − 2 hacer', sangria: 0 },
+  { numero: 4, texto: '  arr[j] ← arr[j + 1]  (desplazar izquierda)', sangria: 1 },
+  { numero: 5, texto: 'arr[n − 1] ← ∅  (compactado)  ✓', sangria: 0 },
+]
+
+export const PSEUDO_ELIMINAR_BINARIA = [
+  { numero: 1, texto: 'pos ← buscarBinaria(arr, objetivo)', sangria: 0 },
+  { numero: 2, texto: 'si pos = −1 → retornar (no encontrado)', sangria: 0 },
+  { numero: 3, texto: 'para j ← pos hasta n − 2 hacer', sangria: 0 },
+  { numero: 4, texto: '  arr[j] ← arr[j + 1]  (compactar ordenado)', sangria: 1 },
+  { numero: 5, texto: 'arr[n − 1] ← ∅  (liberar slot)  ✓', sangria: 0 },
+]
+
+export const PSEUDO_ELIMINAR_HASH = [
+  { numero: 1, texto: 'índice ← calcularFuncionHash(objetivo, tamaño)', sangria: 0 },
+  { numero: 2, texto: 'si resolutor = Encadenamiento:', sangria: 0 },
+  { numero: 3, texto: '  remover objetivo de tabla[índice]  ✓', sangria: 1 },
+  { numero: 4, texto: 'sino (Direccionamiento Abierto):', sangria: 0 },
+  { numero: 5, texto: '  buscar y liberar celda, reorganizar colisiones  ✓', sangria: 1 },
+]
+

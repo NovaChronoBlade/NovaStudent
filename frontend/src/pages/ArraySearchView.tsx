@@ -148,7 +148,6 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
     const newSlots = eliminarDelArreglo(slots, valor)
     setSlots(newSlots)
     checkAdvertencias(newSlots)
-    setPasoActual(undefined)
   }
 
   const handleLimpiarTodo = () => {

@@ -332,6 +332,204 @@ export function generarPasosBusquedaHash(
 }
 
 // ---------------------------------------------------------------------------
+// 5. Pasos de Eliminación en Tabla Hash (animación interactiva)
+// ---------------------------------------------------------------------------
+export function generarPasosEliminacionHash(
+  tabla: number[][],
+  target: number,
+  funcionHash: FuncionHash = 'mod',
+  resolutor: ResolutorColision = 'anidados',
+  longitud: number = 2
+): PasoHash[] {
+  const pasos: PasoHash[] = []
+  const N = tabla.length
+  if (N === 0) return pasos
+  const { indice: h0, explicacion } = calcularIndiceHash(target, N, funcionHash, longitud)
+
+  // Paso 1: Cálculo de hash inicial
+  pasos.push({
+    valor: target,
+    indiceCalculado: h0,
+    colision: false,
+    mensaje: `Calculando función hash para eliminar ${target}: ${explicacion}`,
+    lineaPseudocodigo: 1,
+    tablaSnapshot: tabla.map(c => [...c]),
+    fase: 'busqueda',
+    tipoOperacion: 'eliminar',
+  })
+
+  if (resolutor === 'anidados') {
+    const cadena = tabla[h0]
+    if (cadena.length === 0) {
+      pasos.push({
+        valor: target,
+        indiceCalculado: h0,
+        colision: false,
+        mensaje: `Posición ${h0} está vacía. El valor ${target} no existe en la tabla.`,
+        lineaPseudocodigo: 4,
+        tablaSnapshot: tabla.map(c => [...c]),
+        fase: 'no_encontrado',
+        tipoOperacion: 'eliminar',
+      })
+      return pasos
+    }
+
+    if (!cadena.includes(target)) {
+      pasos.push({
+        valor: target,
+        indiceCalculado: h0,
+        colision: cadena.length > 0,
+        mensaje: `El valor ${target} no se encuentra en la cadena [${cadena.join(', ')}] de la celda ${h0}.`,
+        lineaPseudocodigo: 4,
+        tablaSnapshot: tabla.map(c => [...c]),
+        fase: 'no_encontrado',
+        tipoOperacion: 'eliminar',
+      })
+      return pasos
+    }
+
+    // Localizado en la cadena
+    pasos.push({
+      valor: target,
+      indiceCalculado: h0,
+      colision: cadena.length > 1,
+      mensaje: `✓ Elemento ${target} localizado en la celda ${h0} (cadena: [${cadena.join(', ')}]). Procediendo a removerlo.`,
+      lineaPseudocodigo: 3,
+      tablaSnapshot: tabla.map(c => [...c]),
+      fase: 'coincidencia',
+      tipoOperacion: 'eliminar',
+    })
+
+    // Removido de la cadena
+    const tablaEliminado = tabla.map((c, idx) =>
+      idx === h0 ? c.filter(v => v !== target) : [...c]
+    )
+    const nuevaCadena = tablaEliminado[h0]
+
+    pasos.push({
+      valor: target,
+      indiceCalculado: h0,
+      colision: false,
+      mensaje: `Removiendo ${target} de la celda ${h0}. Cadena actualizada: [${nuevaCadena.length ? nuevaCadena.join(', ') : 'vacía'}].`,
+      lineaPseudocodigo: 3,
+      tablaSnapshot: tablaEliminado,
+      fase: 'eliminado',
+      tipoOperacion: 'eliminar',
+    })
+
+    pasos.push({
+      valor: target,
+      indiceCalculado: h0,
+      colision: false,
+      mensaje: `✓ Elemento ${target} eliminado con éxito de la tabla hash con encadenamiento.`,
+      lineaPseudocodigo: 3,
+      tablaSnapshot: tablaEliminado,
+      fase: 'completado',
+      tipoOperacion: 'eliminar',
+    })
+
+    return pasos
+  }
+
+  // Direccionamiento Abierto (lineal, cuadratica, doble)
+  let i = 0
+  let pos = h0
+  let h2 = 1
+  if (resolutor === 'doble') {
+    h2 = 1 + (Math.abs(target) % Math.max(1, N - 1))
+  }
+
+  let found = false
+  while (i < N) {
+    if (resolutor === 'lineal') pos = (h0 + i) % N
+    else if (resolutor === 'cuadratica') pos = (h0 + i * i) % N
+    else if (resolutor === 'doble') pos = (h0 + i * h2) % N
+
+    const celda = tabla[pos]
+    if (celda.length === 0) {
+      pasos.push({
+        valor: target,
+        indiceCalculado: pos,
+        colision: false,
+        mensaje: `Celda ${pos} libre. El valor ${target} no existe en la secuencia de exploración.`,
+        lineaPseudocodigo: 4,
+        tablaSnapshot: tabla.map(c => [...c]),
+        fase: 'no_encontrado',
+        tipoOperacion: 'eliminar',
+      })
+      return pasos
+    }
+
+    if (celda.includes(target)) {
+      found = true
+      pasos.push({
+        valor: target,
+        indiceCalculado: pos,
+        colision: false,
+        mensaje: `✓ Elemento ${target} localizado en la celda ${pos} (intento i=${i}). Iniciando remoción y reorganización.`,
+        lineaPseudocodigo: 5,
+        tablaSnapshot: tabla.map(c => [...c]),
+        fase: 'coincidencia',
+        tipoOperacion: 'eliminar',
+      })
+      break
+    }
+
+    pasos.push({
+      valor: target,
+      indiceCalculado: pos,
+      colision: true,
+      mensaje: `Celda ${pos} contiene [${celda.join(', ')}] ≠ ${target}. Continuando exploración (intento i=${i})...`,
+      lineaPseudocodigo: 5,
+      tablaSnapshot: tabla.map(c => [...c]),
+      fase: 'busqueda',
+      tipoOperacion: 'eliminar',
+    })
+    i++
+  }
+
+  if (!found) {
+    pasos.push({
+      valor: target,
+      indiceCalculado: h0,
+      colision: false,
+      mensaje: `Se recorrió la tabla completa sin encontrar el valor ${target}.`,
+      lineaPseudocodigo: 4,
+      tablaSnapshot: tabla.map(c => [...c]),
+      fase: 'no_encontrado',
+      tipoOperacion: 'eliminar',
+    })
+    return pasos
+  }
+
+  // Remoción y reorganización
+  const tablaSinTarget = eliminarDeTabla(tabla, target, funcionHash, resolutor, longitud)
+  pasos.push({
+    valor: target,
+    indiceCalculado: pos,
+    colision: false,
+    mensaje: `Removiendo ${target} de celda ${pos} y reorganizando las claves posteriores de la secuencia de prueba.`,
+    lineaPseudocodigo: 6,
+    tablaSnapshot: tablaSinTarget,
+    fase: 'eliminado',
+    tipoOperacion: 'eliminar',
+  })
+
+  pasos.push({
+    valor: target,
+    indiceCalculado: pos,
+    colision: false,
+    mensaje: `✓ Elemento ${target} eliminado con éxito de la tabla hash.`,
+    lineaPseudocodigo: 6,
+    tablaSnapshot: tablaSinTarget,
+    fase: 'completado',
+    tipoOperacion: 'eliminar',
+  })
+
+  return pasos
+}
+
+// ---------------------------------------------------------------------------
 // Mutaciones de la tabla
 // ---------------------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 /**
  * OperationsPanel — Buscar / Editar / Eliminar sobre la estructura.
- * Para arrays: usa algoritmos secuencial/binaria + animación.
- * Para hash: usa generarPasosBusquedaHash.
+ * Para arrays: usa algoritmos secuencial/binaria + animación interactiva y reproductor.
+ * Para hash: usa transformaciones de clave + colisiones + animación interactiva y reproductor.
  */
 import React, { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -29,12 +29,14 @@ import {
 } from '@mui/material'
 import SearchIcon from '@mui/icons-material/Search'
 import DeleteIcon from '@mui/icons-material/Delete'
+import PlayArrowIcon from '@mui/icons-material/PlayArrow'
+import FlashOnIcon from '@mui/icons-material/FlashOn'
 import { SimulationControls } from '../shared/SimulationControls'
 import { useSimulation } from '../shared/useSimulation'
-import { rangoSegunLongitud} from '../../algorithms/types'
+import { rangoSegunLongitud } from '../../algorithms/types'
 import type { TemaAlgoritmo, PasoSecuencial, PasoBinaria, PasoHash, ConfigEstructura } from '../../algorithms/types'
-import { busquedaSecuencial, busquedaBinaria } from '../../algorithms/busqueda'
-import { generarPasosBusquedaHash } from '../../algorithms/hashing'
+import { busquedaSecuencial, busquedaBinaria, eliminacionSecuencial, eliminacionBinaria } from '../../algorithms/busqueda'
+import { generarPasosBusquedaHash, generarPasosEliminacionHash } from '../../algorithms/hashing'
 
 // ---------------------------------------------------------------------------
 // Props
@@ -53,15 +55,8 @@ interface OperationsPanelProps {
   onPasoChange?: (paso: PasoSecuencial | PasoBinaria | PasoHash | undefined) => void
 }
 
-type TabOp = 'buscar' | 'editar' | 'eliminar'
+type TabOp = 'buscar' | 'eliminar'
 
-// ---------------------------------------------------------------------------
-// Sub-hook de simulación para la búsqueda
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Componente
-// ---------------------------------------------------------------------------
 export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   tipo,
   config,
@@ -80,29 +75,20 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   const showSnack = (msg: string, sev: AlertColor = 'error') =>
     setSnackbar({ open: true, msg, sev })
 
-  // Valores disponibles para seleccionar en editar/eliminar
+  const { min: vMin, max: vMax } = rangoSegunLongitud(config.longitud)
+
+  // Valores disponibles para seleccionar en eliminar
   const valoresExistentes = useMemo(() => {
     if (tipo === 'hashing') return tabla.flat()
     return slots.filter((v): v is number => v !== null)
   }, [tipo, slots, tabla])
 
-  // ----- BUSCAR -----
+  // ----- 1. BUSCAR -----
   const [pasosBusqueda, setPasosBusqueda] = useState<(PasoSecuencial | PasoBinaria | PasoHash)[]>([])
   const [busquedaActiva, setBusquedaActiva] = useState(false)
-  const sim = useSimulation(pasosBusqueda.length || 1, 1000)
-  const pasoActualBusqueda = pasosBusqueda[sim.indice]
+  const simBusqueda = useSimulation(pasosBusqueda.length || 1, 1000)
+  const pasoActualBusqueda = pasosBusqueda[simBusqueda.indice]
 
-  React.useEffect(() => {
-    if (busquedaActiva && pasosBusqueda.length > 0) {
-      onPasoChange?.(pasoActualBusqueda)
-    } else {
-      onPasoChange?.(undefined)
-    }
-  }, [busquedaActiva, pasosBusqueda, sim.indice, pasoActualBusqueda, onPasoChange])
-
-  const { min: vMin, max: vMax } = rangoSegunLongitud(config.longitud)
-
-  // Search form with explicit string type for react-hook-form
   interface SearchData { target: string | number }
   const searchSchema = z.object({
     target: z.union([z.string(), z.number()]).transform(v => Number(v)).pipe(
@@ -128,21 +114,102 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
       : tipo === 'binaria'  ? busquedaBinaria(arr, targetNum)
       : generarPasosBusquedaHash(tabla, targetNum, config.funcionHash, config.resolutor, config.longitud)
     setPasosBusqueda(pasos)
-    sim.reiniciar()
+    simBusqueda.reiniciar()
     setBusquedaActiva(true)
+    setEliminacionActiva(false)
   }
 
-  // ----- ELIMINAR -----
+  // ----- 2. ELIMINAR -----
+  const [pasosEliminacion, setPasosEliminacion] = useState<(PasoSecuencial | PasoBinaria | PasoHash)[]>([])
+  const [eliminacionActiva, setEliminacionActiva] = useState(false)
+  const simEliminacion = useSimulation(pasosEliminacion.length || 1, 1000)
+  const pasoActualEliminacion = pasosEliminacion[simEliminacion.indice]
+
   const [eliminarVal, setEliminarVal] = useState<number | ''>('')
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  const handleConfirmarEliminar = () => {
+  // Iniciar animación interactiva de eliminación
+  const handleAnimarEliminar = (targetVal?: number) => {
+    const targetNum = targetVal !== undefined ? targetVal : Number(eliminarVal)
+    if (isNaN(targetNum)) {
+      showSnack('Por favor selecciona o ingresa un valor válido.')
+      return
+    }
+
+    const arr = slots.filter((v): v is number => v !== null)
+    if (tipo !== 'hashing' && arr.length === 0) {
+      showSnack('La estructura está vacía. No hay elementos para eliminar.')
+      return
+    }
+    if (tipo === 'hashing' && tabla.every(c => c.length === 0)) {
+      showSnack('La tabla hash está vacía. No hay elementos para eliminar.')
+      return
+    }
+
+    const pasos =
+      tipo === 'secuencial' ? eliminacionSecuencial(slots, targetNum)
+      : tipo === 'binaria'  ? eliminacionBinaria(slots, targetNum)
+      : generarPasosEliminacionHash(tabla, targetNum, config.funcionHash, config.resolutor, config.longitud)
+
+    setPasosEliminacion(pasos)
+    simEliminacion.reiniciar()
+    setEliminacionActiva(true)
+    setBusquedaActiva(false)
+
+    // Si el elemento fue encontrado en la secuencia de pasos, aplicar mutación al estado
+    const encontrado = pasos.some(p => p.fase === 'coincidencia' || ('encontrado' in p && p.encontrado))
+    if (encontrado) {
+      if (tipo === 'hashing') {
+        onEliminarHash?.(targetNum)
+      } else {
+        onEliminarArray?.(targetNum)
+      }
+      showSnack(`Iniciando simulación interactiva para eliminar ${targetNum}.`, 'info')
+    } else {
+      showSnack(`El valor ${targetNum} no se encuentra en la estructura.`, 'warning')
+    }
+  }
+
+  // Eliminación directa sin reproductor (con diálogo de confirmación)
+  const handleConfirmarEliminarDirecto = () => {
     if (eliminarVal === '') return
     if (tipo === 'hashing') onEliminarHash?.(eliminarVal as number)
     else onEliminarArray?.(eliminarVal as number)
-    showSnack(`Valor ${eliminarVal} eliminado.`, 'success')
+    showSnack(`Valor ${eliminarVal} eliminado directamente.`, 'success')
     setEliminarVal('')
     setConfirmOpen(false)
+    setEliminacionActiva(false)
+    setPasosEliminacion([])
+  }
+
+  // ----- PROPAGACIÓN DEL PASO ACTIVO AL VISUALIZADOR -----
+  React.useEffect(() => {
+    if (tabOp === 'buscar' && busquedaActiva && pasosBusqueda.length > 0) {
+      onPasoChange?.(pasosBusqueda[simBusqueda.indice])
+    } else if (tabOp === 'eliminar' && eliminacionActiva && pasosEliminacion.length > 0) {
+      onPasoChange?.(pasosEliminacion[simEliminacion.indice])
+    } else {
+      onPasoChange?.(undefined)
+    }
+  }, [
+    tabOp,
+    busquedaActiva,
+    pasosBusqueda,
+    simBusqueda.indice,
+    eliminacionActiva,
+    pasosEliminacion,
+    simEliminacion.indice,
+    onPasoChange,
+  ])
+
+  // Limpieza al cambiar de pestaña
+  const handleTabChange = (_: React.SyntheticEvent, newTab: TabOp) => {
+    setTabOp(newTab)
+    setBusquedaActiva(false)
+    setEliminacionActiva(false)
+    setPasosBusqueda([])
+    setPasosEliminacion([])
+    onPasoChange?.(undefined)
   }
 
   // ---------------------------------------------------------------------------
@@ -153,7 +220,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
       {/* Tabs de operación */}
       <Tabs
         value={tabOp}
-        onChange={(_, v) => { setTabOp(v); setBusquedaActiva(false) }}
+        onChange={handleTabChange}
         sx={{ mb: 2, borderBottom: '1px solid', borderColor: 'divider' }}
         textColor="primary"
         indicatorColor="secondary"
@@ -221,15 +288,15 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
                 </Typography>
               </Box>
 
-              {/* Controles */}
+              {/* Controles de Simulación (Reproductor) */}
               <SimulationControls
-                indice={sim.indice}
+                indice={simBusqueda.indice}
                 maxPasos={pasosBusqueda.length}
-                reproduciendo={sim.reproduciendo}
-                velocidad={sim.velocidad}
-                onSetIndice={sim.setIndice}
-                onSetReproduciendo={sim.setReproduciendo}
-                onSetVelocidad={sim.setVelocidad}
+                reproduciendo={simBusqueda.reproduciendo}
+                velocidad={simBusqueda.velocidad}
+                onSetIndice={simBusqueda.setIndice}
+                onSetReproduciendo={simBusqueda.setReproduciendo}
+                onSetVelocidad={simBusqueda.setVelocidad}
               />
             </Box>
           )}
@@ -239,41 +306,72 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
       {/* ── ELIMINAR ── */}
       {tabOp === 'eliminar' && (
         <Box>
-          {valoresExistentes.length === 0 ? (
+          {valoresExistentes.length === 0 && !eliminacionActiva ? (
             <Typography variant="body2" color="text.secondary">
               No hay valores en la estructura para eliminar.
             </Typography>
           ) : (
             <>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                Selecciona un valor para eliminarlo de la estructura.
+                Selecciona un valor para visualizar el proceso de búsqueda, eliminación y compactación paso a paso.
               </Typography>
-              <Stack sx={{ flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, alignItems: 'flex-start' }}>
+              <Stack sx={{ flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, alignItems: 'flex-start', flexWrap: 'wrap' }}>
                 <FormControl size="small" sx={{ minWidth: 150 }}>
-                  <InputLabel>Valor</InputLabel>
-                  <Select value={eliminarVal} label="Valor" onChange={e => setEliminarVal(e.target.value as number)}>
-                    {valoresExistentes.map(v => (
-                      <MenuItem key={v} value={v}>{v}</MenuItem>
+                  <InputLabel>Valor a eliminar</InputLabel>
+                  <Select
+                    value={eliminarVal}
+                    label="Valor a eliminar"
+                    onChange={e => setEliminarVal(e.target.value as number)}
+                  >
+                    {valoresExistentes.map((v, i) => (
+                      <MenuItem key={`${v}-${i}`} value={v}>{v}</MenuItem>
                     ))}
                   </Select>
                 </FormControl>
+
+                {/* Botón principal: Eliminar con animación y reproductor */}
                 <Button
                   variant="contained"
                   color="error"
-                  startIcon={<DeleteIcon />}
-                  onClick={() => setConfirmOpen(true)}
+                  startIcon={<PlayArrowIcon />}
+                  onClick={() => handleAnimarEliminar()}
                   disabled={eliminarVal === ''}
                   sx={{ textTransform: 'none', fontWeight: 600 }}
                 >
-                  Eliminar valor
+                  Animar Eliminación
                 </Button>
+
+                {/* Botón secundario: Eliminación directa */}
+                <Button
+                  variant="outlined"
+                  color="error"
+                  startIcon={<FlashOnIcon />}
+                  onClick={() => setConfirmOpen(true)}
+                  disabled={eliminarVal === ''}
+                  sx={{ textTransform: 'none', fontWeight: 500 }}
+                >
+                  Directo
+                </Button>
+
+                {eliminacionActiva && (
+                  <Button
+                    type="button"
+                    variant="text"
+                    size="small"
+                    onClick={() => { setEliminacionActiva(false); setPasosEliminacion([]) }}
+                    sx={{ textTransform: 'none', color: 'text.secondary' }}
+                  >
+                    Limpiar animación
+                  </Button>
+                )}
+
                 {onLimpiarTodo && (
                   <Button
                     variant="outlined"
-                    color="error"
+                    color="inherit"
                     startIcon={<DeleteIcon />}
                     onClick={onLimpiarTodo}
-                    sx={{ textTransform: 'none', fontWeight: 600, ml: { sm: 'auto' } }}
+                    sx={{ textTransform: 'none', fontWeight: 500, ml: { sm: 'auto' } }}
                   >
                     Limpiar todo
                   </Button>
@@ -281,21 +379,75 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
               </Stack>
             </>
           )}
+
+          {/* Animación interactiva de eliminación y reproductor */}
+          {eliminacionActiva && pasosEliminacion.length > 0 && (
+            <Box sx={{ mt: 2.5 }}>
+              {/* Mensaje del paso */}
+              <Box
+                sx={{
+                  borderLeft: '4px solid',
+                  borderColor:
+                    pasoActualEliminacion?.fase === 'coincidencia'
+                      ? '#E02424'
+                      : pasoActualEliminacion?.fase === 'desplazamiento'
+                      ? '#F59E0B'
+                      : pasoActualEliminacion?.fase === 'eliminado'
+                      ? '#E02424'
+                      : pasoActualEliminacion?.fase === 'completado'
+                      ? 'secondary.main'
+                      : pasoActualEliminacion?.fase === 'no_encontrado'
+                      ? 'error.main'
+                      : 'primary.main',
+                  bgcolor:
+                    pasoActualEliminacion?.fase === 'coincidencia'
+                      ? 'rgba(224,36,36,0.06)'
+                      : pasoActualEliminacion?.fase === 'desplazamiento'
+                      ? 'rgba(245,158,11,0.08)'
+                      : pasoActualEliminacion?.fase === 'eliminado'
+                      ? 'rgba(224,36,36,0.06)'
+                      : pasoActualEliminacion?.fase === 'completado'
+                      ? 'rgba(0,194,168,0.06)'
+                      : 'rgba(30,39,97,0.04)',
+                  px: 2, py: 1.5, borderRadius: '0 8px 8px 0', mb: 2,
+                  minHeight: 48, display: 'flex', alignItems: 'center',
+                  transition: 'all 0.3s ease',
+                }}
+              >
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                  {pasoActualEliminacion
+                    ? 'mensaje' in pasoActualEliminacion ? pasoActualEliminacion.mensaje : ''
+                    : 'Esperando...'}
+                </Typography>
+              </Box>
+
+              {/* Controles de Simulación (Reproductor) */}
+              <SimulationControls
+                indice={simEliminacion.indice}
+                maxPasos={pasosEliminacion.length}
+                reproduciendo={simEliminacion.reproduciendo}
+                velocidad={simEliminacion.velocidad}
+                onSetIndice={simEliminacion.setIndice}
+                onSetReproduciendo={simEliminacion.setReproduciendo}
+                onSetVelocidad={simEliminacion.setVelocidad}
+              />
+            </Box>
+          )}
         </Box>
       )}
 
-      {/* Diálogo de confirmación de eliminación */}
+      {/* Diálogo de confirmación de eliminación directa */}
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>¿Eliminar valor?</DialogTitle>
+        <DialogTitle>¿Eliminar valor directamente?</DialogTitle>
         <DialogContent>
           <Typography>
-            ¿Confirmas eliminar el valor <strong>{eliminarVal}</strong> de la estructura?
-            Esta acción no se puede deshacer.
+            ¿Confirmas eliminar el valor <strong>{eliminarVal}</strong> de la estructura sin animar los pasos?
+            Esta acción se aplicará inmediatamente.
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmOpen(false)} sx={{ textTransform: 'none' }}>Cancelar</Button>
-          <Button onClick={handleConfirmarEliminar} color="error" variant="contained" sx={{ textTransform: 'none' }}>
+          <Button onClick={handleConfirmarEliminarDirecto} color="error" variant="contained" sx={{ textTransform: 'none' }}>
             Eliminar
           </Button>
         </DialogActions>
@@ -315,3 +467,4 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
     </Box>
   )
 }
+

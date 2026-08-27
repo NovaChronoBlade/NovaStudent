@@ -29,10 +29,10 @@ import { HuffmanStepper } from './HuffmanStepper'
 // ─── Tab Definitions ──────────────────────────────────────────────────────────
 
 const TABS = [
-  { label: '1. Frecuencias', emoji: '📊' },
-  { label: '2. Combinaciones', emoji: '🔗' },
-  { label: '3. Árbol', emoji: '🌳' },
-  { label: '4. Resultados', emoji: '📋' },
+  { label: '1. Frecuencias',   emoji: '' },
+  { label: '2. Combinaciones', emoji: '' },
+  { label: '3. Resultados',    emoji: '' },
+  { label: '4. Árbol',         emoji: '' },
 ]
 
 // ─── Pseudocode Panel ─────────────────────────────────────────────────────────
@@ -222,19 +222,10 @@ export const HuffmanPage: React.FC<HuffmanPageProps> = ({ onVolver }) => {
             mergeSteps={result.mergeSteps}
             allNodes={result.allNodes}
             currentStepIndex={mergeStepIdx}
+            totalLen={result.totalLen}
           />
         )
       case 2:
-        return (
-          <HuffmanTreeView
-            allNodes={result.allNodes}
-            visibleNodeIds={step.visibleNodeIds}
-            highlightedIds={step.highlightedIds}
-            rootId={result.rootId}
-            fitKey={currentStep}
-          />
-        )
-      case 3:
         return step.type === 'done' ? (
           <HuffmanResultTable
             codes={result.codes}
@@ -248,6 +239,16 @@ export const HuffmanPage: React.FC<HuffmanPageProps> = ({ onVolver }) => {
           <Alert severity="info">
             Completa todos los pasos de fusión para ver los resultados finales.
           </Alert>
+        )
+      case 3:
+        return (
+          <HuffmanTreeView
+            allNodes={result.allNodes}
+            visibleNodeIds={step.visibleNodeIds}
+            highlightedIds={step.highlightedIds}
+            rootId={result.rootId}
+            fitKey={currentStep}
+          />
         )
       default:
         return null
@@ -307,7 +308,7 @@ export const HuffmanPage: React.FC<HuffmanPageProps> = ({ onVolver }) => {
                       <Tab
                         key={i}
                         label={`${t.emoji} ${t.label}`}
-                        disabled={i === 3 && step.type !== 'done'}
+                        disabled={i === 2 && step.type !== 'done'}
                         sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.8rem', minWidth: 'auto' }}
                       />
                     ))}

@@ -17,7 +17,6 @@ import {
   Position,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import dagre from '@dagrejs/dagre'
 import { Box, Chip, Stack, Tooltip, IconButton } from '@mui/material'
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
 import type { HuffmanNode } from './huffmanTypes'
@@ -35,11 +34,72 @@ const PURPLE      = '#6C63FF'
 const PURPLE_DARK = '#4B45CC'
 const PURPLE_LIGHT= '#EAE8FF'
 const GRAY_LIGHT  = '#E2E8F0'
-const EDGE_ZERO   = '#3B82F6'   // blue  → "0" branch
-const EDGE_ONE    = '#EC4899'   // pink  → "1" branch
+const EDGE_ZERO   = '#3B82F6'
+const EDGE_ONE    = '#EC4899'
 
 const NODE_W = 80
 const NODE_H = 80
+
+// ─── Layout algorithm (in-order DFS — guarantees left=0, right=1) ────────────
+
+const H_GAP   = 30   // extra horizontal gap between leaf slots
+const V_GAP   = 110  // vertical gap between levels
+
+function computePositions(
+  visibleNodes: HuffmanNode[],
+  rootId: string,
+): Map<string, { x: number; y: number }> {
+  const nodeMap = new Map<string, HuffmanNode>(visibleNodes.map((n) => [n.id, n]))
+  const visibleIds = new Set(visibleNodes.map((n) => n.id))
+
+  const getLeft  = (id: string) => { const n = nodeMap.get(id); return n?.left  && visibleIds.has(n.left)  ? n.left  : null }
+  const getRight = (id: string) => { const n = nodeMap.get(id); return n?.right && visibleIds.has(n.right) ? n.right : null }
+
+  // 1. Assign leaf slots by in-order traversal
+  let leafSlot = 0
+  const slotMap = new Map<string, number>()
+
+  const inOrder = (id: string): void => {
+    const l = getLeft(id)
+    const r = getRight(id)
+    if (l) inOrder(l)
+    if (!l && !r) {
+      slotMap.set(id, leafSlot++)
+    }
+    if (r) inOrder(r)
+    if (l || r) {
+      const lx = slotMap.has(l!) ? slotMap.get(l!)! : slotMap.get(id) ?? 0
+      const rx = slotMap.has(r!) ? slotMap.get(r!)! : slotMap.get(id) ?? 0
+      slotMap.set(id, (lx + rx) / 2)
+    }
+  }
+  inOrder(rootId)
+
+  // 2. Assign depth by BFS
+  const depthMap = new Map<string, number>([[rootId, 0]])
+  const queue = [rootId]
+  while (queue.length > 0) {
+    const cur = queue.shift()!
+    const depth = depthMap.get(cur)!
+    const l = getLeft(cur)
+    const r = getRight(cur)
+    if (l) { depthMap.set(l, depth + 1); queue.push(l) }
+    if (r) { depthMap.set(r, depth + 1); queue.push(r) }
+  }
+
+  const step = NODE_W + H_GAP
+  const positions = new Map<string, { x: number; y: number }>()
+  visibleNodes.forEach((n) => {
+    const slot  = slotMap.get(n.id) ?? 0
+    const depth = depthMap.get(n.id) ?? 0
+    positions.set(n.id, {
+      x: slot * step,
+      y: depth * V_GAP,
+    })
+  })
+
+  return positions
+}
 
 // ─── Custom Node Data ─────────────────────────────────────────────────────────
 
@@ -51,18 +111,18 @@ interface NodeData extends Record<string, unknown> {
   isHighlighted: boolean
 }
 
+const handleStyle: React.CSSProperties = {
+  background: 'transparent',
+  border: 'none',
+  width: 1,
+  height: 1,
+}
+
 // ─── Custom Node Renderer ─────────────────────────────────────────────────────
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const HuffmanNodeComponent = ({ data }: { data: any }) => {
   const d = data as NodeData
-
-  const handleStyle: React.CSSProperties = {
-    background: 'transparent',
-    border: 'none',
-    width: 1,
-    height: 1,
-  }
 
   if (d.isRoot) {
     return (
@@ -72,8 +132,7 @@ const HuffmanNodeComponent = ({ data }: { data: any }) => {
         border: `3px solid ${AMBER}`,
         boxShadow: `0 0 0 4px ${AMBER_LIGHT}, 0 6px 20px rgba(30,39,97,0.45)`,
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        cursor: 'default',
-        position: 'relative',
+        cursor: 'grab', position: 'relative',
       }}>
         <Handle type="target" position={Position.Top} style={handleStyle} />
         <div style={{ fontSize: 8, fontWeight: 700, color: AMBER, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>raíz</div>
@@ -91,8 +150,7 @@ const HuffmanNodeComponent = ({ data }: { data: any }) => {
         border: `3px solid #FB923C`,
         boxShadow: `0 0 0 3px ${AMBER_LIGHT}, 0 6px 16px rgba(245,166,35,0.5)`,
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        cursor: 'default',
-        position: 'relative',
+        cursor: 'grab', position: 'relative',
       }}>
         <Handle type="target" position={Position.Top} style={handleStyle} />
         {d.char && <div style={{ fontSize: 22, fontWeight: 900, color: '#fff', lineHeight: 1 }}>{d.char}</div>}
@@ -110,8 +168,7 @@ const HuffmanNodeComponent = ({ data }: { data: any }) => {
         border: `2px solid rgba(255,255,255,0.3)`,
         boxShadow: `0 4px 14px rgba(0,194,168,0.4), inset 0 1px 0 rgba(255,255,255,0.2)`,
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        cursor: 'default',
-        position: 'relative',
+        cursor: 'grab', position: 'relative',
       }}>
         <Handle type="target" position={Position.Top} style={handleStyle} />
         <div style={{ fontSize: 24, fontWeight: 900, color: '#fff', lineHeight: 1, textShadow: '0 1px 3px rgba(0,0,0,0.2)' }}>{d.char}</div>
@@ -121,7 +178,6 @@ const HuffmanNodeComponent = ({ data }: { data: any }) => {
     )
   }
 
-  // Internal node
   return (
     <div style={{
       width: NODE_W, height: NODE_H, borderRadius: '50%',
@@ -129,8 +185,7 @@ const HuffmanNodeComponent = ({ data }: { data: any }) => {
       border: `2.5px solid ${PURPLE}`,
       boxShadow: `0 4px 12px rgba(108,99,255,0.25), inset 0 1px 0 rgba(255,255,255,0.6)`,
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      cursor: 'default',
-      position: 'relative',
+      cursor: 'grab', position: 'relative',
     }}>
       <Handle type="target" position={Position.Top} style={handleStyle} />
       <div style={{ fontSize: 13, fontWeight: 800, color: PURPLE_DARK }}>{d.prob.toFixed(4)}</div>
@@ -139,7 +194,7 @@ const HuffmanNodeComponent = ({ data }: { data: any }) => {
   )
 }
 
-// ─── Custom Edge with Colored Pill Label ──────────────────────────────────────
+// ─── Custom Edge ──────────────────────────────────────────────────────────────
 
 interface HuffmanEdgeData extends Record<string, unknown> {
   bitLabel: string
@@ -147,11 +202,7 @@ interface HuffmanEdgeData extends Record<string, unknown> {
 }
 
 const HuffmanEdge = (props: EdgeProps) => {
-  const {
-    sourceX, sourceY, targetX, targetY,
-    sourcePosition, targetPosition, data,
-  } = props
-
+  const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data } = props
   const edgeData = (data ?? {}) as HuffmanEdgeData
   const color = edgeData.edgeColor ?? EDGE_ZERO
   const label = edgeData.bitLabel ?? '0'
@@ -163,14 +214,7 @@ const HuffmanEdge = (props: EdgeProps) => {
 
   return (
     <>
-      <BaseEdge
-        path={edgePath}
-        style={{
-          stroke: color,
-          strokeWidth: 2.5,
-          strokeLinecap: 'round',
-        }}
-      />
+      <BaseEdge path={edgePath} style={{ stroke: color, strokeWidth: 2.5, strokeLinecap: 'round' }} />
       <EdgeLabelRenderer>
         <div
           style={{
@@ -182,19 +226,10 @@ const HuffmanEdge = (props: EdgeProps) => {
           className="nodrag nopan"
         >
           <div style={{
-            background: color,
-            color: '#fff',
-            fontWeight: 800,
-            fontSize: 11,
-            fontFamily: 'monospace',
-            width: 22,
-            height: 22,
-            borderRadius: '50%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            border: '2.5px solid #fff',
-            boxShadow: `0 2px 6px rgba(0,0,0,0.25)`,
+            background: color, color: '#fff', fontWeight: 800, fontSize: 11,
+            fontFamily: 'monospace', width: 22, height: 22, borderRadius: '50%',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            border: '2.5px solid #fff', boxShadow: `0 2px 6px rgba(0,0,0,0.25)`,
           }}>
             {label}
           </div>
@@ -207,9 +242,9 @@ const HuffmanEdge = (props: EdgeProps) => {
 const edgeTypes = { huffman: HuffmanEdge }
 const nodeTypes = { huffman: HuffmanNodeComponent }
 
-// ─── Layout Builder ───────────────────────────────────────────────────────────
+// ─── Build React Flow nodes + edges from manual layout ───────────────────────
 
-function buildDagreLayout(
+function buildFlowElements(
   visibleNodes: HuffmanNode[],
   highlightedIds: string[],
   rootId: string,
@@ -217,15 +252,11 @@ function buildDagreLayout(
 ): { nodes: Node[]; edges: Edge[] } {
   if (visibleNodes.length === 0) return { nodes: [], edges: [] }
 
-  const g = new dagre.graphlib.Graph()
-  g.setGraph({ rankdir: 'TB', nodesep: 70, ranksep: 80, marginx: 30, marginy: 30 })
-  g.setDefaultEdgeLabel(() => ({}))
+  const positions = computePositions(visibleNodes, rootId)
+  const visibleIds = new Set(visibleNodes.map((n) => n.id))
 
-  const flowNodes: Node[] = []
-  const flowEdges: Edge[] = []
-
-  visibleNodes.forEach((n) => {
-    g.setNode(n.id, { width: NODE_W, height: NODE_H })
+  const flowNodes: Node[] = visibleNodes.map((n) => {
+    const pos = positions.get(n.id) ?? { x: 0, y: 0 }
     const nodeData: NodeData = {
       char: n.char,
       prob: n.prob,
@@ -233,57 +264,35 @@ function buildDagreLayout(
       isRoot: n.id === rootId,
       isHighlighted: highlightedIds.includes(n.id),
     }
-    flowNodes.push({
+    return {
       id: n.id,
       type: 'huffman',
-      position: { x: 0, y: 0 },
+      position: { x: pos.x, y: pos.y },
       data: nodeData,
-    })
+    }
   })
 
-  const visibleIds = new Set(visibleNodes.map((n) => n.id))
-
+  const flowEdges: Edge[] = []
   visibleNodes.forEach((n) => {
-    // Left child → bit "0" (or "1" if swapped)
-    if (n.left && visibleIds.has(n.left)) {
-      g.setEdge(n.id, n.left)
-      const bit = swapped ? '1' : '0'
+    const addEdge = (childId: string | null, isLeftChild: boolean) => {
+      if (!childId || !visibleIds.has(childId)) return
+      // left child → '0' (or '1' if swapped); right child → '1' (or '0' if swapped)
+      const bit   = (isLeftChild !== swapped) ? '0' : '1'
       const color = bit === '0' ? EDGE_ZERO : EDGE_ONE
       flowEdges.push({
-        id: `e-${n.id}-${n.left}`,
+        id: `e-${n.id}-${childId}`,
         source: n.id,
-        target: n.left,
+        target: childId,
         type: 'huffman',
         markerEnd: { type: MarkerType.ArrowClosed, color },
-        style: { stroke: color, strokeWidth: 2.5 },
         data: { bitLabel: bit, edgeColor: color } as HuffmanEdgeData,
       })
     }
-    // Right child → bit "1" (or "0" if swapped)
-    if (n.right && visibleIds.has(n.right)) {
-      g.setEdge(n.id, n.right)
-      const bit = swapped ? '0' : '1'
-      const color = bit === '0' ? EDGE_ZERO : EDGE_ONE
-      flowEdges.push({
-        id: `e-${n.id}-${n.right}`,
-        source: n.id,
-        target: n.right,
-        type: 'huffman',
-        markerEnd: { type: MarkerType.ArrowClosed, color },
-        style: { stroke: color, strokeWidth: 2.5 },
-        data: { bitLabel: bit, edgeColor: color } as HuffmanEdgeData,
-      })
-    }
+    addEdge(n.left,  true)
+    addEdge(n.right, false)
   })
 
-  dagre.layout(g)
-
-  const positioned = flowNodes.map((n) => {
-    const pos = g.node(n.id)
-    return { ...n, position: { x: pos.x - NODE_W / 2, y: pos.y - NODE_H / 2 } }
-  })
-
-  return { nodes: positioned, edges: flowEdges }
+  return { nodes: flowNodes, edges: flowEdges }
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -313,14 +322,21 @@ export const HuffmanTreeView: React.FC<HuffmanTreeViewProps> = ({
   )
 
   const applyLayout = useCallback(() => {
-    const { nodes: n, edges: e } = buildDagreLayout(visibleNodes, highlightedIds, rootId, swapped)
+    const { nodes: n, edges: e } = buildFlowElements(visibleNodes, highlightedIds, rootId, swapped)
     setNodes(n)
     setEdges(e)
   }, [visibleNodes, highlightedIds, rootId, swapped, setNodes, setEdges])
 
-  useEffect(() => {
-    applyLayout()
-  }, [applyLayout])
+  useEffect(() => { applyLayout() }, [applyLayout])
+
+  if (visibleNodes.length === 0) {
+    return (
+      <Box sx={{ textAlign: 'center', py: 6 }}>
+        <span style={{ fontSize: 40 }}>🌱</span><br />
+        <span style={{ color: '#6B7280', fontSize: 13 }}>El árbol aparecerá a medida que avancen los pasos de fusión.</span>
+      </Box>
+    )
+  }
 
   return (
     <Box>
@@ -335,11 +351,7 @@ export const HuffmanTreeView: React.FC<HuffmanTreeViewProps> = ({
         <Chip size="small" label="Activo"
           sx={{ bgcolor: AMBER, color: '#fff', fontWeight: 700, fontSize: 11 }} />
 
-        {/* Edge bit legend */}
-        {[
-          { bit: '0', color: EDGE_ZERO, dir: 'izq' },
-          { bit: '1', color: EDGE_ONE, dir: 'der' },
-        ].map(({ bit, color, dir }) => (
+        {[{ bit: '0', color: EDGE_ZERO, dir: 'izq' }, { bit: '1', color: EDGE_ONE, dir: 'der' }].map(({ bit, color, dir }) => (
           <Box key={bit} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ml: bit === '0' ? 1 : 0 }}>
             <div style={{
               width: 20, height: 20, borderRadius: '50%', background: color,
@@ -373,9 +385,9 @@ export const HuffmanTreeView: React.FC<HuffmanTreeViewProps> = ({
             borderColor: swapped ? AMBER : 'divider' }} />
       </Stack>
 
-      {/* Tree canvas */}
+      {/* React Flow canvas */}
       <Box sx={{
-        height: 400,
+        height: 440,
         borderRadius: 3,
         overflow: 'hidden',
         border: '1.5px solid',
@@ -384,7 +396,7 @@ export const HuffmanTreeView: React.FC<HuffmanTreeViewProps> = ({
         boxShadow: 'inset 0 2px 8px rgba(30,39,97,0.06)',
       }}>
         <ReactFlow
-          key={fitKey}
+          key={`${fitKey}-${swapped}`}
           nodes={nodes}
           edges={edges}
           onNodesChange={onNodesChange}
@@ -392,24 +404,28 @@ export const HuffmanTreeView: React.FC<HuffmanTreeViewProps> = ({
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           fitView
-          fitViewOptions={{ padding: 0.25 }}
+          fitViewOptions={{ padding: 0.3 }}
           proOptions={{ hideAttribution: true }}
           nodesDraggable={true}
           nodesConnectable={false}
-          elementsSelectable={false}
+          elementsSelectable={true}
+          panOnScroll={true}
+          zoomOnScroll={true}
+          minZoom={0.2}
+          maxZoom={2}
         >
           <Background variant={BackgroundVariant.Dots} gap={24} size={1.2} color="#C7D2FE" />
-          <Controls showInteractive={false}
-            style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: 10, boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }} />
+          <Controls
+            showInteractive={false}
+            style={{
+              background: '#fff',
+              border: '1px solid #E2E8F0',
+              borderRadius: 10,
+              boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+            }}
+          />
         </ReactFlow>
       </Box>
-
-      {visibleNodes.length === 0 && (
-        <Box sx={{ textAlign: 'center', py: 4 }}>
-          <span style={{ fontSize: 32 }}>🌱</span><br />
-          <span style={{ color: '#6B7280', fontSize: 13 }}>El árbol aparecerá a medida que avancen los pasos de fusión.</span>
-        </Box>
-      )}
     </Box>
   )
 }

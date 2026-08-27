@@ -75,7 +75,7 @@ export const HuffmanInputForm: React.FC<HuffmanInputFormProps> = ({
           </Box>
           <Box>
             <Typography variant="h6" sx={{ color: 'primary.main', fontWeight: 700 }}>
-              🌳 Árbol de Huffman
+              Árbol de Huffman
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               Codificación de longitud variable basada en frecuencias

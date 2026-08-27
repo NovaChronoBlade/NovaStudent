@@ -4,6 +4,7 @@
 //
 // Convention: text is normalized to UPPERCASE before processing.
 // Reference: 'Ciencias' → 'CIENCIAS' → C=2,I=2,E=1,N=1,A=1,S=1 (total=8)
+//   Table order (DESC prob, tiebreak by last-occurrence DESC): I C S A N E
 // Codes: 0=left, 1=right (toggle available in UI)
 
 import type {
@@ -26,28 +27,42 @@ function gcd(a: number, b: number): number {
   return a
 }
 
-/** Sort helper: DESC by prob, then ASC alphabetically (for ties) */
-function sortDesc(nodes: HuffmanNode[]): HuffmanNode[] {
+/**
+ * Sort helper: DESC by prob.
+ * Tiebreak: internal nodes (newly created) go BEFORE leaves.
+ * Among same-type nodes, last-occurrence index DESC (who appeared last in the text goes first).
+ */
+function sortDesc(nodes: HuffmanNode[], lastPosMap: Map<string, number>): HuffmanNode[] {
   return [...nodes].sort((a, b) => {
     if (Math.abs(b.prob - a.prob) > 1e-12) return b.prob - a.prob
-    // For ties: internal nodes (char===null) go after leaves
-    const aIsLeaf = a.char !== null ? 0 : 1
-    const bIsLeaf = b.char !== null ? 0 : 1
-    if (aIsLeaf !== bIsLeaf) return aIsLeaf - bIsLeaf
-    if (a.char && b.char) return a.char.localeCompare(b.char)
+    // For ties: internal nodes go BEFORE leaves (newly merged node shown at top)
+    const aIsInternal = a.char === null ? 0 : 1
+    const bIsInternal = b.char === null ? 0 : 1
+    if (aIsInternal !== bIsInternal) return aIsInternal - bIsInternal
+    // Both same type: leaves tiebreak by last-occurrence DESC
+    if (a.char && b.char) {
+      return (lastPosMap.get(b.char) ?? 0) - (lastPosMap.get(a.char) ?? 0)
+    }
     return 0
   })
 }
 
-/** Sort helper: ASC by prob (for selecting the two smallest) */
-function sortAsc(nodes: HuffmanNode[]): HuffmanNode[] {
+/**
+ * Sort helper: ASC by prob (for selecting the two smallest to merge).
+ * Tiebreak: last-occurrence index ASC (who appeared earliest in the text is picked first).
+ * Internal nodes go after leaves when prob is equal.
+ */
+function sortAsc(nodes: HuffmanNode[], lastPosMap: Map<string, number>): HuffmanNode[] {
   return [...nodes].sort((a, b) => {
     if (Math.abs(a.prob - b.prob) > 1e-12) return a.prob - b.prob
-    // Stable: prefer leaves first for consistent results
+    // For ties: prefer leaves first
     const aIsLeaf = a.char !== null ? 0 : 1
     const bIsLeaf = b.char !== null ? 0 : 1
     if (aIsLeaf !== bIsLeaf) return aIsLeaf - bIsLeaf
-    if (a.char && b.char) return a.char.localeCompare(b.char)
+    if (a.char && b.char) {
+      // Tiebreak: who appeared earliest in the text is selected first
+      return (lastPosMap.get(a.char) ?? 0) - (lastPosMap.get(b.char) ?? 0)
+    }
     return 0
   })
 }
@@ -76,14 +91,18 @@ export function computeHuffman(text: string): HuffmanResult {
   const normalized = text.toUpperCase()
   const totalLen = normalized.length
 
-  // 1. Compute frequency map
+  // 1. Compute frequency map AND last-occurrence index (for tiebreaking)
   const freqMap = new Map<string, number>()
-  for (const ch of normalized) {
-    // Only process letters, digits, spaces (filter control chars)
+  const lastPosMap = new Map<string, number>()
+  for (let i = 0; i < normalized.length; i++) {
+    const ch = normalized[i]
     freqMap.set(ch, (freqMap.get(ch) ?? 0) + 1)
+    lastPosMap.set(ch, i) // overwrites each time → keeps the last position
   }
 
-  // 2. Build HuffmanSymbol list sorted DESC
+  // 2. Build HuffmanSymbol list sorted DESC by prob;
+  //    tiebreak: last occurrence in the original text, descending
+  //    (e.g. "CIENCIAS" → I C S A N E, not C I A E N S)
   const symbols: HuffmanSymbol[] = Array.from(freqMap.entries())
     .map(([char, freq]) => {
       const prob = freq / totalLen
@@ -98,7 +117,8 @@ export function computeHuffman(text: string): HuffmanResult {
     })
     .sort((a, b) => {
       if (Math.abs(b.prob - a.prob) > 1e-12) return b.prob - a.prob
-      return a.char.localeCompare(b.char)
+      // Tiebreak: who appeared last in the text goes first in the table
+      return (lastPosMap.get(b.char) ?? 0) - (lastPosMap.get(a.char) ?? 0)
     })
 
   // 3. Create initial leaf nodes
@@ -151,11 +171,11 @@ export function computeHuffman(text: string): HuffmanResult {
   let internalCount = 0
 
   while (forest.length > 1) {
-    const ascSorted = sortAsc(forest)
+    const ascSorted = sortAsc(forest, lastPosMap)
     const n1 = ascSorted[0] // lowest prob
     const n2 = ascSorted[1] // second lowest
 
-    const beforeList = sortDesc(forest)
+    const beforeList = sortDesc(forest, lastPosMap)
 
     const newProb = n1.prob + n2.prob
     const newId = `internal-${internalCount++}`
@@ -176,7 +196,7 @@ export function computeHuffman(text: string): HuffmanResult {
     const remaining = forest.filter((n) => n.id !== n1.id && n.id !== n2.id)
     forest = [...remaining, newNode]
 
-    const afterList = sortDesc(forest)
+    const afterList = sortDesc(forest, lastPosMap)
 
     mergeSteps.push({
       stepIndex: mergeSteps.length,

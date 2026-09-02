@@ -27,7 +27,8 @@ import { rangoSegunLongitud } from '../../algorithms/types'
 import type { TemaAlgoritmo, PasoSecuencial, PasoBinaria, PasoHash, ConfigEstructura } from '../../algorithms/types'
 import { busquedaSecuencial, busquedaBinaria, eliminacionSecuencial, eliminacionBinaria } from '../../algorithms/busqueda'
 import { generarPasosBusquedaHash, generarPasosEliminacionHash } from '../../algorithms/hashing'
-
+import { busquedaArbolDigital, busquedaArbolResiduo, eliminacionArbolDigital, eliminacionArbolResiduo } from '../../algorithms/digitalTrees'
+import type { PasoArbol } from '../../algorithms/types'
 // ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
@@ -42,7 +43,7 @@ interface OperationsPanelProps {
   onEliminarArray?: (valor: number) => void
   onEliminarHash?: (valor: number) => void
   onLimpiarTodo?: () => void
-  onPasoChange?: (paso: PasoSecuencial | PasoBinaria | PasoHash | undefined) => void
+  onPasoChange?: (paso: PasoSecuencial | PasoBinaria | PasoHash | PasoArbol | undefined) => void
 }
 
 type TabOp = 'buscar' | 'eliminar'
@@ -68,7 +69,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   const { min: vMin, max: vMax } = rangoSegunLongitud(config.longitud)
 
   // ----- 1. BUSCAR -----
-  const [pasosBusqueda, setPasosBusqueda] = useState<(PasoSecuencial | PasoBinaria | PasoHash)[]>([])
+  const [pasosBusqueda, setPasosBusqueda] = useState<(PasoSecuencial | PasoBinaria | PasoHash | PasoArbol)[]>([])
   const [busquedaActiva, setBusquedaActiva] = useState(false)
   const simBusqueda = useSimulation(pasosBusqueda.length || 1, 1000)
   const pasoActualBusqueda = pasosBusqueda[simBusqueda.indice]
@@ -98,7 +99,9 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
     const pasos =
       tipo === 'secuencial' ? busquedaSecuencial(arr, targetNum)
       : tipo === 'binaria'  ? busquedaBinaria(arr, targetNum)
-      : generarPasosBusquedaHash(tabla, targetNum, config.funcionHash, config.resolutor, config.longitud)
+      : tipo === 'hashing'  ? generarPasosBusquedaHash(tabla, targetNum, config.funcionHash, config.resolutor, config.longitud)
+      : tipo === 'arbol_digital' ? busquedaArbolDigital(arr, targetNum)
+      : busquedaArbolResiduo(arr, targetNum)
     setPasosBusqueda(pasos)
     simBusqueda.reiniciar()
     setBusquedaActiva(true)
@@ -106,7 +109,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   }
 
   // ----- 2. ELIMINAR -----
-  const [pasosEliminacion, setPasosEliminacion] = useState<(PasoSecuencial | PasoBinaria | PasoHash)[]>([])
+  const [pasosEliminacion, setPasosEliminacion] = useState<(PasoSecuencial | PasoBinaria | PasoHash | PasoArbol)[]>([])
   const [eliminacionActiva, setEliminacionActiva] = useState(false)
   const simEliminacion = useSimulation(pasosEliminacion.length || 1, 1000)
   const pasoActualEliminacion = pasosEliminacion[simEliminacion.indice]
@@ -126,7 +129,9 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
     const pasos =
       tipo === 'secuencial' ? eliminacionSecuencial(slots, targetNum)
       : tipo === 'binaria'  ? eliminacionBinaria(slots, targetNum)
-      : generarPasosEliminacionHash(tabla, targetNum, config.funcionHash, config.resolutor, config.longitud)
+      : tipo === 'hashing'  ? generarPasosEliminacionHash(tabla, targetNum, config.funcionHash, config.resolutor, config.longitud)
+      : tipo === 'arbol_digital' ? eliminacionArbolDigital(arr, targetNum)
+      : eliminacionArbolResiduo(arr, targetNum)
 
     setPasosEliminacion(pasos)
     simEliminacion.reiniciar()

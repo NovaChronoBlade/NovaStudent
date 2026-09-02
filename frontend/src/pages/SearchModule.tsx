@@ -16,6 +16,7 @@ import { SearchThemeSelector } from './SearchThemeSelector'
 import { ArraySearchView } from './ArraySearchView'
 import { HashingView } from './HashingView'
 import { HuffmanView } from './HuffmanView'
+import { DigitalTreesView } from './DigitalTreesView'
 import { ExternalSearchView } from './ExternalSearchView'
 import { HelpDialog } from '../components/busqueda/HelpDialog'
 import type { TemaAlgoritmo } from '../algorithms/types'
@@ -73,6 +74,10 @@ export const SearchModule: React.FC<SearchModuleProps> = ({ onVolverAlInicio }) 
 
   if (temaActivo === 'huffman') {
     return <HuffmanView onVolver={handleVolverATemasInternos} />
+  }
+
+  if (temaActivo === 'arbol_digital' || temaActivo === 'arbol_residuo') {
+    return <DigitalTreesView tipo={temaActivo} onVolver={handleVolverATemasInternos} />
   }
 
   return (

@@ -57,6 +57,16 @@ export interface PasoColision {
   lineaPseudocodigo: number
 }
 
+// --- Árboles (Digital / Residuo) ---
+export interface PasoArbol {
+  nodoActualId: string | null
+  encontrado?: boolean
+  mensaje: string
+  lineaPseudocodigo: number
+  fase?: FaseOperacion
+  tipoOperacion?: 'buscar' | 'eliminar' | 'insertar'
+}
+
 export type FuncionHash = 'mod' | 'cuadrado' | 'plegamiento' | 'truncamiento'
 export type ResolutorColision = 'anidados' | 'lineal' | 'cuadratica' | 'doble'
 
@@ -159,3 +169,22 @@ export const PSEUDO_ELIMINAR_HASH = [
   { numero: 5, texto: '  buscar y liberar celda, reorganizar colisiones  ✓', sangria: 1 },
 ]
 
+export const PSEUDO_ARBOL_DIGITAL = [
+  { numero: 1, texto: 'curr ← raiz, prof ← 0', sangria: 0 },
+  { numero: 2, texto: 'mientras curr ≠ null y prof < 8 hacer', sangria: 0 },
+  { numero: 3, texto: '  si curr.clave = objetivo → retornar curr  ✓', sangria: 1 },
+  { numero: 4, texto: '  bit ← obtenerBit(objetivo, prof)', sangria: 1 },
+  { numero: 5, texto: '  curr ← bit = 0 ? curr.izq : curr.der', sangria: 1 },
+  { numero: 6, texto: '  prof ← prof + 1', sangria: 1 },
+  { numero: 7, texto: 'retornar no_encontrado', sangria: 0 },
+]
+
+export const PSEUDO_ARBOL_RESIDUO = [
+  { numero: 1, texto: 'curr ← raiz, prof ← 0', sangria: 0 },
+  { numero: 2, texto: 'mientras curr ≠ null y prof < 4 hacer', sangria: 0 },
+  { numero: 3, texto: '  si curr.clave = objetivo → retornar curr  ✓', sangria: 1 },
+  { numero: 4, texto: '  bits ← obtenerBits(objetivo, prof)', sangria: 1 },
+  { numero: 5, texto: '  curr ← curr.hijos[bits]', sangria: 1 },
+  { numero: 6, texto: '  prof ← prof + 1', sangria: 1 },
+  { numero: 7, texto: 'retornar no_encontrado', sangria: 0 },
+]

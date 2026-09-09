@@ -19,6 +19,8 @@ import { ResidueTreeView } from './ResidueTreeView'
 import { HuffmanView } from './HuffmanView'
 import { DigitalTreesView } from './DigitalTreesView'
 import { ExternalSearchView } from './ExternalSearchView'
+import { ExternalBlockSearchView } from './ExternalBlockSearchView'
+import { EstructurasDinamicasView } from './EstructurasDinamicasView'
 import { HelpDialog } from '../components/busqueda/HelpDialog'
 import type { TemaAlgoritmo } from '../algorithms/types'
 
@@ -28,7 +30,7 @@ interface SearchModuleProps {
 
 export const SearchModule: React.FC<SearchModuleProps> = ({ onVolverAlInicio }) => {
   const [categoriaActiva, setCategoriaActiva] = useState<CategoriaBusqueda | null>(null)
-  const [temaActivo, setTemaActivo] = useState<TemaAlgoritmo | null>(null)
+  const [temaActivo, setTemaActivo] = useState<TemaAlgoritmo | string | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
 
   // 1. Pantalla Intermedia: Selección de Categoría (Internas vs Externas)
@@ -41,9 +43,19 @@ export const SearchModule: React.FC<SearchModuleProps> = ({ onVolverAlInicio }) 
     )
   }
 
-  // 2. Búsquedas Externas
   if (categoriaActiva === 'externas') {
-    return <ExternalSearchView onVolver={() => setCategoriaActiva(null)} />
+    if (temaActivo === 'estructuras-dinamicas') {
+      return <EstructurasDinamicasView onVolver={() => setTemaActivo(null)} />
+    }
+    if (temaActivo === 'secuencial-externa' || temaActivo === 'binaria-indexada' || temaActivo === 'hashing-externo' || temaActivo === 'arboles-b') {
+      return (
+        <ExternalBlockSearchView
+          tipo={temaActivo}
+          onVolver={() => setTemaActivo(null)}
+        />
+      )
+    }
+    return <ExternalSearchView onVolver={() => setCategoriaActiva(null)} onSeleccionarMetodo={(id) => setTemaActivo(id)} />
   }
 
   // 3. Búsquedas Internas: Selector de Técnicas

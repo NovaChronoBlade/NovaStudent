@@ -67,6 +67,16 @@ export interface PasoArbol {
   tipoOperacion?: 'buscar' | 'eliminar' | 'insertar'
 }
 
+// --- Búsqueda Externa (Bloques) ---
+export interface PasoExterna {
+  bloqueActivo: number | null
+  indiceEnBloque: number
+  encontrado: boolean
+  mensaje: string
+  fase: FaseOperacion | 'cargar_bloque' | 'lectura_indice'
+  lineaPseudocodigo: number
+}
+
 export type FuncionHash = 'mod' | 'cuadrado' | 'plegamiento' | 'truncamiento'
 export type ResolutorColision = 'anidados' | 'lineal' | 'cuadratica' | 'doble'
 
@@ -187,4 +197,24 @@ export const PSEUDO_ARBOL_RESIDUO = [
   { numero: 5, texto: '  curr ← curr.hijos[bits]', sangria: 1 },
   { numero: 6, texto: '  prof ← prof + 1', sangria: 1 },
   { numero: 7, texto: 'retornar no_encontrado', sangria: 0 },
+]
+
+export const PSEUDO_EXTERNA_SECUENCIAL = [
+  { numero: 1, texto: 'para cada bloque en disco hacer:', sangria: 0 },
+  { numero: 2, texto: '  cargar bloque a memoria principal (I/O)', sangria: 1 },
+  { numero: 3, texto: '  para cada registro en bloque hacer:', sangria: 1 },
+  { numero: 4, texto: '    si registro = objetivo → retornar (Encontrado) ✓', sangria: 2 },
+  { numero: 5, texto: '    si registro > objetivo → romper (No está)', sangria: 2 },
+  { numero: 6, texto: 'retornar no_encontrado', sangria: 0 }
+]
+
+export const PSEUDO_EXTERNA_INDEXADA = [
+  { numero: 1, texto: 'cargar bloque índice a memoria', sangria: 0 },
+  { numero: 2, texto: 'para cada entrada i en índice hacer:', sangria: 0 },
+  { numero: 3, texto: '  si objetivo ≤ max_bloque[i]:', sangria: 1 },
+  { numero: 4, texto: '    cargar bloque i a memoria principal (I/O)', sangria: 2 },
+  { numero: 5, texto: '    realizar búsqueda binaria en bloque i', sangria: 2 },
+  { numero: 6, texto: '    si encontrado → retornar ✓', sangria: 2 },
+  { numero: 7, texto: '    sino → retornar no_encontrado', sangria: 2 },
+  { numero: 8, texto: 'retornar no_encontrado', sangria: 0 }
 ]

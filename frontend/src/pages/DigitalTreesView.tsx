@@ -280,7 +280,7 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
     const maxVal = Math.min(255, Math.pow(10, config.longitud) - 1)
     
     // Custom generator to ensure we stay within 0-255
-    const nuevos = []
+    const nuevos: number[] = []
     let attempts = 0
     while (nuevos.length < libres && attempts < 1000) {
       attempts++

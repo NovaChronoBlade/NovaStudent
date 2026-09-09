@@ -29,6 +29,19 @@ import { busquedaSecuencial, busquedaBinaria, eliminacionSecuencial, eliminacion
 import { generarPasosBusquedaHash, generarPasosEliminacionHash } from '../../algorithms/hashing'
 import { busquedaArbolDigital, busquedaArbolResiduo, eliminacionArbolDigital, eliminacionArbolResiduo } from '../../algorithms/digitalTrees'
 import type { PasoArbol } from '../../algorithms/types'
+import {
+  busquedaSecuencialBloques,
+  busquedaIndexadaBloques,
+  busquedaHashingBloques,
+  busquedaArbolBBloques,
+  eliminacionSecuencialBloques,
+  eliminacionIndexadaBloques,
+  eliminacionHashingBloques,
+  eliminacionArbolBBloques,
+  type BloqueDatos,
+} from '../../algorithms/externalSearch'
+import type { PasoExterna } from '../../algorithms/types'
+
 // ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
@@ -39,11 +52,15 @@ interface OperationsPanelProps {
   slots?: (number | null)[]
   // Para hash: tabla de cadenas
   tabla?: number[][]
+  // Para búsqueda externa: bloques de datos
+  bloques?: BloqueDatos[]
+  
   onEditarArray?: (viejo: number, nuevo: number) => void
   onEliminarArray?: (valor: number) => void
   onEliminarHash?: (valor: number) => void
+  onEliminarExterna?: (valor: number) => void
   onLimpiarTodo?: () => void
-  onPasoChange?: (paso: PasoSecuencial | PasoBinaria | PasoHash | PasoArbol | undefined) => void
+  onPasoChange?: (paso: PasoSecuencial | PasoBinaria | PasoHash | PasoArbol | PasoExterna | undefined) => void
 }
 
 type TabOp = 'buscar' | 'eliminar'
@@ -53,8 +70,10 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   config,
   slots = [],
   tabla = [],
+  bloques = [],
   onEliminarArray,
   onEliminarHash,
+  onEliminarExterna,
   onLimpiarTodo,
   onPasoChange,
 }) => {
@@ -69,7 +88,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   const { min: vMin, max: vMax } = rangoSegunLongitud(config.longitud)
 
   // ----- 1. BUSCAR -----
-  const [pasosBusqueda, setPasosBusqueda] = useState<(PasoSecuencial | PasoBinaria | PasoHash | PasoArbol)[]>([])
+  const [pasosBusqueda, setPasosBusqueda] = useState<(PasoSecuencial | PasoBinaria | PasoHash | PasoArbol | PasoExterna)[]>([])
   const [busquedaActiva, setBusquedaActiva] = useState(false)
   const simBusqueda = useSimulation(pasosBusqueda.length || 1, 1000)
   const pasoActualBusqueda = pasosBusqueda[simBusqueda.indice]
@@ -77,6 +96,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   interface OperationFormData { target: string | number }
   
   const isArbol = tipo === 'arbol_digital' || tipo === 'arbol_residuo';
+  const isExterna = ['secuencial-externa', 'binaria-indexada', 'hashing-externo', 'arboles-b'].includes(tipo)
 
   const opSchema = z.object({
     target: isArbol ? z.string() : z.union([z.string(), z.number()]).transform(v => Number(v)).pipe(
@@ -90,7 +110,11 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   const deleteForm = useForm<OperationFormData>({ resolver: zodResolver(opSchema) as any })
 
   const handleBuscar = (data: OperationFormData) => {
-    if (tipo !== 'hashing' && slots.length === 0) {
+    if (isExterna && bloques.length === 0) {
+      showSnack('La estructura está vacía. Inserta claves antes de buscar.')
+      return
+    }
+    if (!isExterna && tipo !== 'hashing' && slots.length === 0) {
       showSnack('La estructura está vacía. Inserta claves antes de buscar.')
       return
     }
@@ -99,8 +123,14 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
       return
     }
 
-    let pasos: any[] = [];
-    if (isArbol) {
+    let pasos: (PasoSecuencial | PasoBinaria | PasoHash | PasoArbol | PasoExterna)[]
+    if (isExterna) {
+      const targetNum = Number(data.target)
+      pasos = tipo === 'binaria-indexada' ? busquedaIndexadaBloques(bloques, targetNum)
+            : tipo === 'hashing-externo' ? busquedaHashingBloques(bloques, targetNum)
+            : tipo === 'arboles-b' ? busquedaArbolBBloques(bloques, targetNum)
+            : busquedaSecuencialBloques(bloques, targetNum)
+    } else if (isArbol) {
       const arr = slots as unknown as string[];
       const targetStr = String(data.target);
       pasos = tipo === 'arbol_digital' ? busquedaArbolDigital(arr, targetStr) : busquedaArbolResiduo(arr, targetStr);
@@ -119,13 +149,17 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   }
 
   // ----- 2. ELIMINAR -----
-  const [pasosEliminacion, setPasosEliminacion] = useState<(PasoSecuencial | PasoBinaria | PasoHash | PasoArbol)[]>([])
+  const [pasosEliminacion, setPasosEliminacion] = useState<(PasoSecuencial | PasoBinaria | PasoHash | PasoArbol | PasoExterna)[]>([])
   const [eliminacionActiva, setEliminacionActiva] = useState(false)
   const simEliminacion = useSimulation(pasosEliminacion.length || 1, 1000)
   const pasoActualEliminacion = pasosEliminacion[simEliminacion.indice]
 
   const handleEliminar = (data: OperationFormData) => {
-    if (tipo !== 'hashing' && slots.length === 0) {
+    if (isExterna && bloques.length === 0) {
+      showSnack('La estructura está vacía. No hay elementos para eliminar.')
+      return
+    }
+    if (!isExterna && tipo !== 'hashing' && slots.length === 0) {
       showSnack('La estructura está vacía. No hay elementos para eliminar.')
       return
     }
@@ -134,15 +168,22 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
       return
     }
 
-    let pasos: any[] = [];
-    if (isArbol) {
+    let pasos: (PasoSecuencial | PasoBinaria | PasoHash | PasoArbol | PasoExterna)[]
+    if (isExterna) {
+      const targetNum = Number(data.target)
+      const bSize = config.b || 4
+      pasos = tipo === 'binaria-indexada' ? eliminacionIndexadaBloques(bloques, targetNum, bSize)
+            : tipo === 'hashing-externo' ? eliminacionHashingBloques(bloques, targetNum, bSize)
+            : tipo === 'arboles-b' ? eliminacionArbolBBloques(bloques, targetNum, bSize)
+            : eliminacionSecuencialBloques(bloques, targetNum, bSize)
+    } else if (isArbol) {
       const arr = slots as unknown as string[];
       const targetStr = String(data.target);
       pasos = tipo === 'arbol_digital' ? eliminacionArbolDigital(arr, targetStr) : eliminacionArbolResiduo(arr, targetStr);
     } else {
       const targetNum = Number(data.target);
-      pasos = tipo === 'secuencial' ? eliminacionSecuencial(slots as any, targetNum)
-        : tipo === 'binaria'  ? eliminacionBinaria(slots as any, targetNum)
+      pasos = tipo === 'secuencial' ? eliminacionSecuencial(slots as number[], targetNum)
+        : tipo === 'binaria'  ? eliminacionBinaria(slots as number[], targetNum)
         : generarPasosEliminacionHash(tabla, targetNum, config.funcionHash, config.resolutor, config.longitud);
     }
 
@@ -159,26 +200,33 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
       showSnack(`Iniciando simulación interactiva para eliminar ${targetVal}.`, 'info')
     } else {
       setPendingDeletion(null)
-      showSnack(`La clave ${targetVal} no se encuentra en la estructura.`, 'warning')
+      showSnack(`La clave ${targetVal} no se encontró en la estructura.`, 'warning')
     }
   }
 
-  const [pendingDeletion, setPendingDeletion] = useState<{ targetVal: string | number, applied: boolean } | null>(null)
+  // Effect to apply deletion AFTER animation finishes
+  const [pendingDeletion, setPendingDeletion] = useState<{targetVal: number | string, applied: boolean} | null>(null)
 
   React.useEffect(() => {
-    if (tabOp === 'eliminar' && eliminacionActiva && pasosEliminacion.length > 0 && pendingDeletion && !pendingDeletion.applied) {
-      const isLastStep = simEliminacion.indice === pasosEliminacion.length - 1
-      const pasoActual = pasosEliminacion[simEliminacion.indice]
-      if (isLastStep && (pasoActual.fase === 'eliminado' || pasoActual.fase === 'completado')) {
-        setPendingDeletion({ ...pendingDeletion, applied: true })
-        if (tipo === 'hashing') {
-          onEliminarHash?.(pendingDeletion.targetVal as number)
-        } else {
-          onEliminarArray?.(pendingDeletion.targetVal as any)
+    if (pendingDeletion && !pendingDeletion.applied) {
+      const isFinished = simEliminacion.indice === pasosEliminacion.length - 1;
+      const pasoActual = pasosEliminacion[simEliminacion.indice];
+      const isEliminadoFase = pasoActual && ('fase' in pasoActual) && (pasoActual.fase === 'eliminado' || pasoActual.fase === 'completado');
+      
+      if (isFinished || isEliminadoFase) {
+        if (isExterna && onEliminarExterna) {
+          onEliminarExterna(pendingDeletion.targetVal as number)
+        } else if (isArbol) {
+          if (onEliminarArray) onEliminarArray(pendingDeletion.targetVal as any)
+        } else if (tipo === 'hashing' && onEliminarHash) {
+          onEliminarHash(pendingDeletion.targetVal as number)
+        } else if (onEliminarArray) {
+          onEliminarArray(pendingDeletion.targetVal as number)
         }
+        setPendingDeletion(prev => prev ? { ...prev, applied: true } : null)
       }
     }
-  }, [simEliminacion.indice, pasosEliminacion, tabOp, eliminacionActiva, pendingDeletion, tipo, onEliminarHash, onEliminarArray])
+  }, [simEliminacion.indice, pasosEliminacion, tabOp, eliminacionActiva, pendingDeletion, tipo, onEliminarHash, onEliminarArray, isArbol, isExterna, onEliminarExterna])
 
   // ----- PROPAGACIÓN DEL PASO ACTIVO AL VISUALIZADOR -----
   React.useEffect(() => {

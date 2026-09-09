@@ -84,6 +84,7 @@ export type ResolutorColision = 'anidados' | 'lineal' | 'cuadratica' | 'doble'
 export interface ConfigEstructura {
   n: number
   longitud: number          // dígitos aceptados (1→0-9, 2→10-99, etc.)
+  b?: number                // tamaño de bloque (para búsquedas externas)
   funcionHash?: FuncionHash
   resolutor?: ResolutorColision
 }
@@ -97,7 +98,7 @@ export function rangoSegunLongitud(longitud: number): { min: number; max: number
 }
 
 // --- Tipos de tema y etapa de navegación ---
-export type TemaAlgoritmo = 'secuencial' | 'binaria' | 'hashing' | 'arbol_digital' | 'arbol_residuo' | 'huffman'
+export type TemaAlgoritmo = 'secuencial' | 'binaria' | 'hashing' | 'arbol_digital' | 'arbol_residuo' | 'huffman' | 'secuencial-externa' | 'binaria-indexada' | 'hashing-externo' | 'arboles-b'
 export type EtapaVista = 'config' | 'estructura' | 'operaciones'
 
 // --- Líneas de pseudocódigo por algoritmo ---

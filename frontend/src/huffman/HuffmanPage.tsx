@@ -156,6 +156,7 @@ export const HuffmanPage: React.FC<HuffmanPageProps> = ({ onVolver }) => {
     [simSteps, currentStep],
   )
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (!step) return
     if (step.type === 'init') setActiveTab(0)

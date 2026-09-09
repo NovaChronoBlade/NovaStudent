@@ -3,7 +3,7 @@ import type { PasoArbol } from './types'
 
 export interface DigitalNode {
   id: string
-  key: number
+  key: string
   binaryStr: string
   left: string | null
   right: string | null
@@ -11,29 +11,34 @@ export interface DigitalNode {
 
 export interface RadixNode {
   id: string
-  key: number
+  key: string
   binaryStr: string
   children: (string | null)[] // [00, 01, 10, 11]
 }
 
-export function to8Bit(num: number): string {
-  return num.toString(2).padStart(8, '0')
+export function stringToBinary(str: string): string {
+  let bin = ''
+  for (let i = 0; i < str.length; i++) {
+    // Tomar los 5 bits menos significativos (mapea a-z de 1 a 26)
+    const val5bit = str.charCodeAt(i) & 0x1F;
+    bin += val5bit.toString(2).padStart(5, '0')
+  }
+  return bin
 }
 
 // -- Árbol Digital (Binario) --
-export function buildDigitalTree(keys: number[]): { rootId: string | null; allNodes: DigitalNode[] } {
+export function buildDigitalTree(keys: string[]): { rootId: string | null; allNodes: DigitalNode[] } {
   const nodes = new Map<string, DigitalNode>()
   let rootId: string | null = null
 
   let nextId = 1
-  const newNode = (key: number): DigitalNode => {
-    const node: DigitalNode = { id: `d-${nextId++}`, key, binaryStr: to8Bit(key), left: null, right: null }
+  const newNode = (key: string): DigitalNode => {
+    const node: DigitalNode = { id: `d-${nextId++}`, key, binaryStr: stringToBinary(key), left: null, right: null }
     nodes.set(node.id, node)
     return node
   }
 
   for (const k of keys) {
-    if (k < 0 || k > 255) continue // Only 8-bit allowed
     if (!rootId) {
       rootId = newNode(k).id
       continue
@@ -41,12 +46,13 @@ export function buildDigitalTree(keys: number[]): { rootId: string | null; allNo
 
     let curr = nodes.get(rootId)!
     let depth = 0
+    const kBin = stringToBinary(k)
 
-    while (depth < 8) {
+    while (depth < kBin.length) {
       if (curr.key === k) {
         break
       }
-      const kBit = to8Bit(k)[depth]
+      const kBit = kBin[depth]
       if (kBit === '0') {
         if (!curr.left) {
           curr.left = newNode(k).id
@@ -71,19 +77,18 @@ export function buildDigitalTree(keys: number[]): { rootId: string | null; allNo
 
 
 // -- Árbol de Residuo Múltiple (Radix 4) --
-export function buildRadixTree(keys: number[]): { rootId: string | null; allNodes: RadixNode[] } {
+export function buildRadixTree(keys: string[]): { rootId: string | null; allNodes: RadixNode[] } {
   const nodes = new Map<string, RadixNode>()
   let rootId: string | null = null
 
   let nextId = 1
-  const newNode = (key: number): RadixNode => {
-    const node: RadixNode = { id: `r-${nextId++}`, key, binaryStr: to8Bit(key), children: [null, null, null, null] }
+  const newNode = (key: string): RadixNode => {
+    const node: RadixNode = { id: `r-${nextId++}`, key, binaryStr: stringToBinary(key), children: [null, null, null, null] }
     nodes.set(node.id, node)
     return node
   }
 
   for (const k of keys) {
-    if (k < 0 || k > 255) continue // Only 8-bit allowed
     if (!rootId) {
       rootId = newNode(k).id
       continue
@@ -91,12 +96,15 @@ export function buildRadixTree(keys: number[]): { rootId: string | null; allNode
 
     let curr = nodes.get(rootId)!
     let depth = 0
+    const kBin = stringToBinary(k)
 
-    while (depth < 4) { // 4 levels for 8 bits (2 bits per level)
+    while (depth * 2 < kBin.length) { // 2 bits per level
       if (curr.key === k) {
         break
       }
-      const bits = to8Bit(k).substr(depth * 2, 2)
+      // Pad if length is odd? stringToBinary returns length multiple of 8, so always even.
+      const bits = kBin.substring(depth * 2, depth * 2 + 2)
+      if (bits.length < 2) break; // Should not happen with multiple of 8
       const index = parseInt(bits, 2)
 
       if (!curr.children[index]) {
@@ -113,7 +121,7 @@ export function buildRadixTree(keys: number[]): { rootId: string | null; allNode
 }
 
 // -- Simulación de Búsqueda --
-export function busquedaArbolDigital(keys: number[], target: number): PasoArbol[] {
+export function busquedaArbolDigital(keys: string[], target: string): PasoArbol[] {
   const { rootId, allNodes } = buildDigitalTree(keys)
   const nodesMap = new Map(allNodes.map(n => [n.id, n]))
   const pasos: PasoArbol[] = []
@@ -122,9 +130,9 @@ export function busquedaArbolDigital(keys: number[], target: number): PasoArbol[
 
   let currId = rootId
   let depth = 0
-  const targetBin = to8Bit(target)
+  const targetBin = stringToBinary(target)
 
-  while (currId && depth < 8) {
+  while (currId && depth <= targetBin.length) {
     const curr = nodesMap.get(currId)!
     pasos.push({ nodoActualId: currId, mensaje: `Evaluando nodo actual. Clave: ${curr.key}`, lineaPseudocodigo: 2, fase: 'busqueda' })
     
@@ -132,6 +140,8 @@ export function busquedaArbolDigital(keys: number[], target: number): PasoArbol[
       pasos.push({ nodoActualId: currId, encontrado: true, mensaje: `¡Valor ${target} encontrado!`, lineaPseudocodigo: 3, fase: 'coincidencia' })
       return pasos
     }
+
+    if (depth >= targetBin.length) break
 
     const bit = targetBin[depth]
     currId = bit === '0' ? curr.left : curr.right
@@ -143,7 +153,7 @@ export function busquedaArbolDigital(keys: number[], target: number): PasoArbol[
   return pasos
 }
 
-export function busquedaArbolResiduo(keys: number[], target: number): PasoArbol[] {
+export function busquedaArbolResiduo(keys: string[], target: string): PasoArbol[] {
   const { rootId, allNodes } = buildRadixTree(keys)
   const nodesMap = new Map(allNodes.map(n => [n.id, n]))
   const pasos: PasoArbol[] = []
@@ -152,9 +162,9 @@ export function busquedaArbolResiduo(keys: number[], target: number): PasoArbol[
 
   let currId = rootId
   let depth = 0
-  const targetBin = to8Bit(target)
+  const targetBin = stringToBinary(target)
 
-  while (currId && depth < 4) {
+  while (currId && depth * 2 <= targetBin.length) {
     const curr = nodesMap.get(currId)!
     pasos.push({ nodoActualId: currId, mensaje: `Evaluando nodo actual. Clave: ${curr.key}`, lineaPseudocodigo: 2, fase: 'busqueda' })
     
@@ -163,7 +173,10 @@ export function busquedaArbolResiduo(keys: number[], target: number): PasoArbol[
       return pasos
     }
 
-    const bits = targetBin.substr(depth * 2, 2)
+    if (depth * 2 >= targetBin.length) break
+
+    const bits = targetBin.substring(depth * 2, depth * 2 + 2)
+    if (bits.length < 2) break;
     const index = parseInt(bits, 2)
     
     currId = curr.children[index]
@@ -175,7 +188,7 @@ export function busquedaArbolResiduo(keys: number[], target: number): PasoArbol[
   return pasos
 }
 
-export function eliminacionArbolDigital(keys: number[], target: number): PasoArbol[] {
+export function eliminacionArbolDigital(keys: string[], target: string): PasoArbol[] {
   const pasos = busquedaArbolDigital(keys, target)
   const encontrado = pasos.some(p => p.encontrado)
   if (encontrado) {
@@ -184,7 +197,7 @@ export function eliminacionArbolDigital(keys: number[], target: number): PasoArb
   return pasos
 }
 
-export function eliminacionArbolResiduo(keys: number[], target: number): PasoArbol[] {
+export function eliminacionArbolResiduo(keys: string[], target: string): PasoArbol[] {
   const pasos = busquedaArbolResiduo(keys, target)
   const encontrado = pasos.some(p => p.encontrado)
   if (encontrado) {

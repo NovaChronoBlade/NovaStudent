@@ -1,23 +1,22 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react'
 import {
   Box, Card, CardContent, Container, Grid, IconButton, Stack, Typography,
-  Alert, Tooltip, Snackbar, type AlertColor
+  Alert, Tooltip, Snackbar, type AlertColor, TextField, Button
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import HelpOutlinedIcon from '@mui/icons-material/HelpOutlined'
 import SaveIcon from '@mui/icons-material/Save'
 import RestoreIcon from '@mui/icons-material/Restore'
+import AddIcon from '@mui/icons-material/Add'
 
 import { buildDigitalTree, buildRadixTree, type DigitalNode, type RadixNode } from '../algorithms/digitalTrees'
 import { ReactFlow, Background, BackgroundVariant, Controls, useNodesState, useEdgesState, type Node, type Edge, MarkerType, Handle, Position } from '@xyflow/react'
-import dagre from '@dagrejs/dagre'
+// import dagre from '@dagrejs/dagre'
 import '@xyflow/react/dist/style.css'
 
-import { ConfigForm } from '../components/busqueda/ConfigForm'
-import { InsertForm } from '../components/busqueda/InsertForm'
 import { OperationsPanel } from '../components/busqueda/OperationsPanel'
 import { HelpDialog } from '../components/busqueda/HelpDialog'
-import type { ConfigEstructura, EtapaVista, PasoArbol } from '../algorithms/types'
+import type { PasoArbol, ConfigEstructura } from '../algorithms/types'
 
 interface DigitalTreesViewProps {
   tipo: 'arbol_digital' | 'arbol_residuo'
@@ -30,26 +29,48 @@ const NODE_H = 75
 // Layout for binary digital tree
 function buildDigitalLayout(allNodes: DigitalNode[], rootId: string | null, activeNodeId?: string | null, fase?: string): { nodes: Node[]; edges: Edge[] } {
   if (!rootId || allNodes.length === 0) return { nodes: [], edges: [] }
-  const g = new dagre.graphlib.Graph()
-  g.setGraph({ rankdir: 'TB', nodesep: 80, ranksep: 100, align: 'UL' })
-  g.setDefaultEdgeLabel(() => ({}))
 
   const flowNodes: Node[] = []
   const flowEdges: Edge[] = []
+  const nodesMap = new Map<string, DigitalNode>()
+  allNodes.forEach(n => nodesMap.set(n.id, n))
+
+  const xPositions = new Map<string, number>()
+  const yPositions = new Map<string, number>()
+  let currentX = 0
+  const X_SPACING = 100
+  const Y_SPACING = 120
+
+  function traverseInorder(nodeId: string | null, depth: number) {
+    if (!nodeId) return
+    const node = nodesMap.get(nodeId)!
+    traverseInorder(node.left, depth + 1)
+    
+    xPositions.set(nodeId, currentX)
+    yPositions.set(nodeId, depth * Y_SPACING)
+    currentX += X_SPACING
+    
+    traverseInorder(node.right, depth + 1)
+  }
+
+  traverseInorder(rootId, 0)
 
   allNodes.forEach((n) => {
-    g.setNode(n.id, { width: NODE_W, height: NODE_H })
     const isActive = n.id === activeNodeId
     const isMatch = isActive && fase === 'coincidencia'
     const isEliminado = isActive && fase === 'eliminado'
+    
+    const x = xPositions.get(n.id)!
+    const y = yPositions.get(n.id)!
+
     flowNodes.push({
       id: n.id,
-      position: { x: 0, y: 0 },
+      position: { x, y },
       data: { label: n.key.toString(), binaryStr: n.binaryStr, isRoot: n.id === rootId, isActive, isMatch, isEliminado, type: 'digital' },
       type: 'customNode',
     })
+
     if (n.left) {
-      g.setEdge(n.id, n.left)
       flowEdges.push({
         id: `e-${n.id}-${n.left}`, source: n.id, target: n.left,
         label: '0',
@@ -60,7 +81,6 @@ function buildDigitalLayout(allNodes: DigitalNode[], rootId: string | null, acti
       })
     }
     if (n.right) {
-      g.setEdge(n.id, n.right)
       flowEdges.push({
         id: `e-${n.id}-${n.right}`, source: n.id, target: n.right,
         label: '1',
@@ -72,53 +92,84 @@ function buildDigitalLayout(allNodes: DigitalNode[], rootId: string | null, acti
     }
   })
 
-  dagre.layout(g)
-
-  allNodes.forEach((n) => {
-    if (n.left && n.right) {
-      const lPos = g.node(n.left)
-      const rPos = g.node(n.right)
-      if (lPos && rPos && lPos.x > rPos.x) {
-        const tmp = lPos.x; lPos.x = rPos.x; rPos.x = tmp
-      }
-    }
-  })
-
-  return { 
-    nodes: flowNodes.map((n) => {
-      const pos = g.node(n.id)
-      return { ...n, position: { x: pos.x - NODE_W / 2, y: pos.y - NODE_H / 2 } }
-    }), 
-    edges: flowEdges 
-  }
+  return { nodes: flowNodes, edges: flowEdges }
 }
 
 // Layout for radix tree
 function buildRadixLayout(allNodes: RadixNode[], rootId: string | null, activeNodeId?: string | null, fase?: string): { nodes: Node[]; edges: Edge[] } {
   if (!rootId || allNodes.length === 0) return { nodes: [], edges: [] }
-  const g = new dagre.graphlib.Graph()
-  g.setGraph({ rankdir: 'TB', nodesep: 60, ranksep: 100, align: 'UL' })
-  g.setDefaultEdgeLabel(() => ({}))
 
   const flowNodes: Node[] = []
   const flowEdges: Edge[] = []
+  const nodesMap = new Map<string, RadixNode>()
+  allNodes.forEach(n => nodesMap.set(n.id, n))
+
+  const xPositions = new Map<string, number>()
+  const yPositions = new Map<string, number>()
+  const X_SPACING = 90
+  const Y_SPACING = 120
+
+  const widths = new Map<string, number>()
+  function getWidth(id: string | null): number {
+    if (!id) return 1 // 1 slot for missing child to keep symmetry
+    const node = nodesMap.get(id)!
+    let w = 0
+    let hasRealChild = false
+    node.children.forEach(c => {
+      if (c) hasRealChild = true
+      w += getWidth(c)
+    })
+    if (!hasRealChild) w = 4 // If leaf, treat as 4 slots to balance future branches
+    widths.set(id, w)
+    return w
+  }
+
+  getWidth(rootId)
+
+  function assignPos(id: string | null, startX: number, depth: number) {
+    if (!id) return
+    const node = nodesMap.get(id)!
+    yPositions.set(id, depth * Y_SPACING)
+
+    let currentX = startX
+    const centers: number[] = []
+    node.children.forEach(c => {
+      const w = c ? widths.get(c)! : 1
+      if (c) {
+        assignPos(c, currentX, depth + 1)
+        centers.push(xPositions.get(c)!)
+      } else {
+        centers.push(currentX + (w * X_SPACING) / 2)
+      }
+      currentX += w * X_SPACING
+    })
+
+    // Parent is centered over its 4 logical quadrant slots
+    xPositions.set(id, (centers[0] + centers[3]) / 2)
+  }
+
+  assignPos(rootId, 0, 0)
+
   const colors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444']
   const labels = ['00', '01', '10', '11']
 
   allNodes.forEach((n) => {
-    g.setNode(n.id, { width: NODE_W, height: NODE_H })
     const isActive = n.id === activeNodeId
     const isMatch = isActive && fase === 'coincidencia'
     const isEliminado = isActive && fase === 'eliminado'
+
+    const x = xPositions.get(n.id)!
+    const y = yPositions.get(n.id)!
+
     flowNodes.push({
       id: n.id,
-      position: { x: 0, y: 0 },
+      position: { x, y },
       data: { label: n.key.toString(), binaryStr: n.binaryStr, isRoot: n.id === rootId, isActive, isMatch, isEliminado, type: 'radix' },
       type: 'customNode',
     })
+
     n.children.forEach((childId, idx) => {
       if (childId) {
-        g.setEdge(n.id, childId)
         flowEdges.push({
           id: `e-${n.id}-${childId}`, source: n.id, target: childId,
           label: labels[idx],
@@ -131,26 +182,7 @@ function buildRadixLayout(allNodes: RadixNode[], rootId: string | null, activeNo
     })
   })
 
-  dagre.layout(g)
-
-  allNodes.forEach((n) => {
-    const activeChildren = n.children.map((cId, idx) => cId ? { id: cId, idx } : null).filter(Boolean) as {id:string, idx:number}[]
-    if (activeChildren.length > 1) {
-      const positions = activeChildren.map(c => g.node(c.id).x).sort((a,b) => a - b)
-      activeChildren.sort((a,b) => a.idx - b.idx)
-      activeChildren.forEach((c, i) => {
-        g.node(c.id).x = positions[i]
-      })
-    }
-  })
-
-  return { 
-    nodes: flowNodes.map((n) => {
-      const pos = g.node(n.id)
-      return { ...n, position: { x: pos.x - NODE_W / 2, y: pos.y - NODE_H / 2 } }
-    }), 
-    edges: flowEdges 
-  }
+  return { nodes: flowNodes, edges: flowEdges }
 }
 
 const CustomNodeComponent = ({ data }: { data: any }) => {
@@ -188,8 +220,8 @@ const CustomNodeComponent = ({ data }: { data: any }) => {
       position: 'relative',
     }}>
       {!data.isRoot && <Handle type="target" position={Position.Top} style={{ visibility: 'hidden' }} />}
-      <div style={{ fontSize: 20, fontWeight: 900 }}>{data.label}</div>
-      <div style={{ fontSize: 10, fontFamily: 'monospace', opacity: 0.8 }}>{data.binaryStr}</div>
+      <div style={{ fontSize: 16, fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '80%' }} title={data.label}>{data.label}</div>
+      <div style={{ fontSize: 8, fontFamily: 'monospace', opacity: 0.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '80%' }} title={data.binaryStr}>{data.binaryStr}</div>
       <Handle type="source" position={Position.Bottom} style={{ visibility: 'hidden' }} />
     </div>
   )
@@ -199,11 +231,10 @@ const nodeTypes = { customNode: CustomNodeComponent }
 export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolver }) => {
   const isDigital = tipo === 'arbol_digital'
   const title = isDigital ? 'Árbol Digital de Búsqueda' : 'Árbol de Residuo Múltiple (Radix 4)'
-  const subtitle = isDigital ? 'Ramificación bit a bit (0/1)' : 'Ramificación por pares de bits (00/01/10/11)'
+  const subtitle = isDigital ? 'Ramificación bit a bit (0/1) con ASCII' : 'Ramificación por pares de bits (00/01/10/11) con ASCII'
 
-  const [etapa, setEtapa] = useState<EtapaVista>('config')
-  const [config, setConfig] = useState<ConfigEstructura | null>(null)
-  const [slots, setSlots] = useState<(number | null)[]>([]) // To keep array form consistent for operations
+  const [keys, setKeys] = useState<string[]>([])
+  const [inputValue, setInputValue] = useState('')
   
   const [helpOpen, setHelpOpen] = useState(false)
   const [snackbar, setSnackbar] = useState<{ open: boolean; msg: string; sev: AlertColor }>({ open: false, msg: '', sev: 'info' })
@@ -215,11 +246,9 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
   const closeSnack = () => setSnackbar(s => ({ ...s, open: false }))
   const showSnack = (msg: string, sev: AlertColor = 'error') => setSnackbar({ open: true, msg, sev })
 
-  const validKeys = useMemo(() => slots.filter((v): v is number => v !== null), [slots])
-
   const treeResult = useMemo(() => {
-    return isDigital ? buildDigitalTree(validKeys) : buildRadixTree(validKeys)
-  }, [isDigital, validKeys])
+    return isDigital ? buildDigitalTree(keys) : buildRadixTree(keys)
+  }, [isDigital, keys])
 
   const applyLayout = useCallback(() => {
     let layout;
@@ -236,124 +265,54 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
     applyLayout()
   }, [applyLayout])
 
-  const handleConfig = (cfg: ConfigEstructura) => {
-    setConfig(cfg)
-    setSlots(Array(cfg.n).fill(null))
-    setEtapa('estructura')
-    setPasoActual(undefined)
-  }
-
-  const handleInsertar = (clave: number) => {
-    if (!config) return
-    if (clave < 0 || clave > 255) {
-      showSnack('En estos árboles solo se admiten valores entre 0 y 255.', 'warning')
-      return
-    }
-    if (validKeys.includes(clave)) {
-      showSnack(`El valor ${clave} ya existe en el árbol.`, 'warning')
-      return
-    }
-    if (validKeys.length >= config.n) {
-      showSnack('La estructura alcanzó la cantidad máxima permitida.', 'error')
+  const handleInsertar = (e?: React.FormEvent) => {
+    e?.preventDefault()
+    const clave = inputValue.trim()
+    if (!clave) return
+    if (keys.includes(clave)) {
+      showSnack(`El valor "${clave}" ya existe en el árbol.`, 'warning')
       return
     }
     
-    // We add to slots simply by replacing a null
-    const newSlots = [...slots]
-    const idx = newSlots.indexOf(null)
-    if (idx !== -1) {
-      newSlots[idx] = clave
-    } else {
-      newSlots.push(clave)
-    }
-    setSlots(newSlots)
+    setKeys([...keys, clave])
+    setInputValue('')
     setPasoActual(undefined)
   }
 
-  const handleLlenarAleatorio = () => {
-    if (!config) return
-    const libres = config.n - validKeys.length
-    if (libres === 0) {
-      showSnack('La estructura está llena.', 'warning')
-      return
-    }
-    const maxVal = Math.min(255, Math.pow(10, config.longitud) - 1)
-    
-    // Custom generator to ensure we stay within 0-255
-    const nuevos: number[] = []
-    let attempts = 0
-    while (nuevos.length < libres && attempts < 1000) {
-      attempts++
-      const val = Math.floor(Math.random() * (maxVal + 1))
-      if (!validKeys.includes(val) && !nuevos.includes(val)) {
-        nuevos.push(val)
-      }
-    }
-    
-    let newSlots = [...slots]
-    let idxNuevo = 0
-    for (let i = 0; i < newSlots.length; i++) {
-      if (newSlots[i] === null && idxNuevo < nuevos.length) {
-        newSlots[i] = nuevos[idxNuevo++]
-      }
-    }
-    setSlots(newSlots)
-    setPasoActual(undefined)
-    showSnack(`Se insertaron ${nuevos.length} valores aleatorios.`, 'success')
-  }
-
-  const handleEliminarArray = (clave: number) => {
-    const newSlots = slots.map(v => v === clave ? null : v)
-    setSlots(newSlots)
+  const handleEliminarArray = (clave: string | number) => {
+    const c = String(clave)
+    setKeys(keys.filter(v => v !== c))
     setPasoActual(undefined)
   }
 
   const handleLimpiarTodo = () => {
-    if (!config) return
-    setSlots(Array(config.n).fill(null))
+    setKeys([])
     setPasoActual(undefined)
     showSnack('Se ha limpiado el árbol.', 'success')
   }
 
   const guardar = () => {
-    if (!config) return
-    localStorage.setItem(`novastudent_${tipo}`, JSON.stringify({ config, slots }))
+    localStorage.setItem(`novastudent_${tipo}`, JSON.stringify({ keys }))
     showSnack('Estado guardado.', 'success')
   }
 
   const recuperar = () => {
     const raw = localStorage.getItem(`novastudent_${tipo}`)
     if (!raw) { showSnack('No hay estado guardado.', 'warning'); return }
-    const { config: cfg, slots: sl } = JSON.parse(raw)
-    setConfig(cfg)
-    setSlots(sl)
-    setEtapa('estructura')
+    const { keys: sl } = JSON.parse(raw)
+    setKeys(sl || [])
     setPasoActual(undefined)
     showSnack('Estado recuperado.', 'success')
   }
 
-  if (etapa === 'config') {
-    return (
-      <>
-        <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', px: 2, py: 1 }}>
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-            <IconButton onClick={onVolver} size="small" color="primary"><ArrowBackIcon /></IconButton>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>Búsquedas / {title}</Typography>
-          </Stack>
-        </Box>
-        <ConfigForm tipo={tipo} onConfirmar={handleConfig} onAyuda={() => setHelpOpen(true)} />
-        <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} tipoInicial={tipo} />
-      </>
-    )
-  }
-
-  const slotsLibres = config ? config.n - validKeys.length : 0
+  // Dummy config for OperationsPanel to avoid errors since it expects one.
+  const dummyConfig: ConfigEstructura = { n: keys.length, longitud: 0 }
 
   return (
     <>
       <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', px: 3, py: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <IconButton onClick={() => { setEtapa('config'); setConfig(null); setSlots([]) }} size="small" color="primary"><ArrowBackIcon /></IconButton>
+          <IconButton onClick={onVolver} size="small" color="primary"><ArrowBackIcon /></IconButton>
           <Typography variant="body2" color="text.secondary">Búsquedas / {title} / Interacción</Typography>
         </Stack>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -365,9 +324,8 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
 
       <Container maxWidth="xl" sx={{ py: 3, pb: 6 }}>
         <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap' }}>
-          <Typography variant="caption" sx={{ bgcolor: 'action.selected', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'monospace' }}>n = {config?.n}</Typography>
           <Typography variant="caption" sx={{ bgcolor: 'rgba(0,194,168,0.15)', color: 'secondary.main', px: 1.5, py: 0.5, borderRadius: 99, fontWeight: 700 }}>
-            {validKeys.length} / {config?.n} nodos
+            {keys.length} nodos insertados
           </Typography>
         </Stack>
 
@@ -376,9 +334,28 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
             <Stack spacing={3}>
               <Card>
                 <CardContent>
-                  <Typography variant="h6" sx={{ color: 'primary.main', mb: 1, fontWeight: 700 }}>Insertar Datos</Typography>
+                  <Typography variant="h6" sx={{ color: 'primary.main', mb: 1, fontWeight: 700 }}>Insertar Datos (ASCII)</Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{subtitle}</Typography>
-                  <InsertForm longitud={config?.longitud || 3} slotsLibres={slotsLibres} onInsertar={handleInsertar} onLlenarAleatorio={handleLlenarAleatorio} />
+                  <Box component="form" onSubmit={handleInsertar} sx={{ display: 'flex', gap: 1 }}>
+                    <TextField
+                      value={inputValue}
+                      onChange={(e) => setInputValue(e.target.value)}
+                      label="Clave (letras, números, etc.)"
+                      size="small"
+                      fullWidth
+                      helperText="Admite caracteres ASCII"
+                    />
+                    <Button
+                      type="submit"
+                      variant="contained"
+                      color="primary"
+                      startIcon={<AddIcon />}
+                      sx={{ textTransform: 'none', fontWeight: 600, height: 40 }}
+                      disabled={!inputValue.trim()}
+                    >
+                      Insertar
+                    </Button>
+                  </Box>
                 </CardContent>
               </Card>
 
@@ -387,8 +364,8 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
                   <Typography variant="h6" color="primary.main" sx={{ mb: 2 }}>Operaciones</Typography>
                   <OperationsPanel
                     tipo={tipo}
-                    config={config!}
-                    slots={slots}
+                    config={dummyConfig}
+                    slots={keys as any}
                     onEliminarArray={handleEliminarArray}
                     onLimpiarTodo={handleLimpiarTodo}
                     onPasoChange={(p) => setPasoActual(p as PasoArbol | undefined)}
@@ -424,3 +401,4 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
     </>
   )
 }
+

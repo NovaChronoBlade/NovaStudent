@@ -75,20 +75,22 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   const pasoActualBusqueda = pasosBusqueda[simBusqueda.indice]
 
   interface OperationFormData { target: string | number }
+  
+  const isArbol = tipo === 'arbol_digital' || tipo === 'arbol_residuo';
+
   const opSchema = z.object({
-    target: z.union([z.string(), z.number()]).transform(v => Number(v)).pipe(
+    target: isArbol ? z.string() : z.union([z.string(), z.number()]).transform(v => Number(v)).pipe(
       z.number().int().min(vMin, `Min ${vMin}`).max(vMax, `Max ${vMax}`)
     )
   })
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const searchForm = useForm<OperationFormData>({ resolver: zodResolver(opSchema) as any })
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const deleteForm = useForm<OperationFormData>({ resolver: zodResolver(opSchema) as any })
 
   const handleBuscar = (data: OperationFormData) => {
-    const arr = slots.filter((v): v is number => v !== null)
-    const targetNum = Number(data.target)
-    if (tipo !== 'hashing' && arr.length === 0) {
+    if (tipo !== 'hashing' && slots.length === 0) {
       showSnack('La estructura está vacía. Inserta claves antes de buscar.')
       return
     }
@@ -96,12 +98,20 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
       showSnack('La tabla hash está vacía. Inserta claves antes de buscar.')
       return
     }
-    const pasos =
-      tipo === 'secuencial' ? busquedaSecuencial(arr, targetNum)
-      : tipo === 'binaria'  ? busquedaBinaria(arr, targetNum)
-      : tipo === 'hashing'  ? generarPasosBusquedaHash(tabla, targetNum, config.funcionHash, config.resolutor, config.longitud)
-      : tipo === 'arbol_digital' ? busquedaArbolDigital(arr, targetNum)
-      : busquedaArbolResiduo(arr, targetNum)
+
+    let pasos: any[] = [];
+    if (isArbol) {
+      const arr = slots as unknown as string[];
+      const targetStr = String(data.target);
+      pasos = tipo === 'arbol_digital' ? busquedaArbolDigital(arr, targetStr) : busquedaArbolResiduo(arr, targetStr);
+    } else {
+      const arr = slots.filter((v): v is number => v !== null);
+      const targetNum = Number(data.target);
+      pasos = tipo === 'secuencial' ? busquedaSecuencial(arr, targetNum)
+        : tipo === 'binaria'  ? busquedaBinaria(arr, targetNum)
+        : generarPasosBusquedaHash(tabla, targetNum, config.funcionHash, config.resolutor, config.longitud);
+    }
+
     setPasosBusqueda(pasos)
     simBusqueda.reiniciar()
     setBusquedaActiva(true)
@@ -115,9 +125,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
   const pasoActualEliminacion = pasosEliminacion[simEliminacion.indice]
 
   const handleEliminar = (data: OperationFormData) => {
-    const targetNum = Number(data.target)
-    const arr = slots.filter((v): v is number => v !== null)
-    if (tipo !== 'hashing' && arr.length === 0) {
+    if (tipo !== 'hashing' && slots.length === 0) {
       showSnack('La estructura está vacía. No hay elementos para eliminar.')
       return
     }
@@ -126,31 +134,51 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
       return
     }
 
-    const pasos =
-      tipo === 'secuencial' ? eliminacionSecuencial(slots, targetNum)
-      : tipo === 'binaria'  ? eliminacionBinaria(slots, targetNum)
-      : tipo === 'hashing'  ? generarPasosEliminacionHash(tabla, targetNum, config.funcionHash, config.resolutor, config.longitud)
-      : tipo === 'arbol_digital' ? eliminacionArbolDigital(arr, targetNum)
-      : eliminacionArbolResiduo(arr, targetNum)
+    let pasos: any[] = [];
+    if (isArbol) {
+      const arr = slots as unknown as string[];
+      const targetStr = String(data.target);
+      pasos = tipo === 'arbol_digital' ? eliminacionArbolDigital(arr, targetStr) : eliminacionArbolResiduo(arr, targetStr);
+    } else {
+      const targetNum = Number(data.target);
+      pasos = tipo === 'secuencial' ? eliminacionSecuencial(slots as any, targetNum)
+        : tipo === 'binaria'  ? eliminacionBinaria(slots as any, targetNum)
+        : generarPasosEliminacionHash(tabla, targetNum, config.funcionHash, config.resolutor, config.longitud);
+    }
 
     setPasosEliminacion(pasos)
     simEliminacion.reiniciar()
     setEliminacionActiva(true)
     setBusquedaActiva(false)
 
-    // Si el elemento fue encontrado en la secuencia de pasos, aplicar mutación al estado
+    const targetVal = isArbol ? String(data.target) : Number(data.target);
     const encontrado = pasos.some(p => p.fase === 'coincidencia' || ('encontrado' in p && p.encontrado))
+
     if (encontrado) {
-      if (tipo === 'hashing') {
-        onEliminarHash?.(targetNum)
-      } else {
-        onEliminarArray?.(targetNum)
-      }
-      showSnack(`Iniciando simulación interactiva para eliminar ${targetNum}.`, 'info')
+      setPendingDeletion({ targetVal, applied: false })
+      showSnack(`Iniciando simulación interactiva para eliminar ${targetVal}.`, 'info')
     } else {
-      showSnack(`La clave ${targetNum} no se encuentra en la estructura.`, 'warning')
+      setPendingDeletion(null)
+      showSnack(`La clave ${targetVal} no se encuentra en la estructura.`, 'warning')
     }
   }
+
+  const [pendingDeletion, setPendingDeletion] = useState<{ targetVal: string | number, applied: boolean } | null>(null)
+
+  React.useEffect(() => {
+    if (tabOp === 'eliminar' && eliminacionActiva && pasosEliminacion.length > 0 && pendingDeletion && !pendingDeletion.applied) {
+      const isLastStep = simEliminacion.indice === pasosEliminacion.length - 1
+      const pasoActual = pasosEliminacion[simEliminacion.indice]
+      if (isLastStep && (pasoActual.fase === 'eliminado' || pasoActual.fase === 'completado')) {
+        setPendingDeletion({ ...pendingDeletion, applied: true })
+        if (tipo === 'hashing') {
+          onEliminarHash?.(pendingDeletion.targetVal as number)
+        } else {
+          onEliminarArray?.(pendingDeletion.targetVal as any)
+        }
+      }
+    }
+  }, [simEliminacion.indice, pasosEliminacion, tabOp, eliminacionActiva, pendingDeletion, tipo, onEliminarHash, onEliminarArray])
 
   // ----- PROPAGACIÓN DEL PASO ACTIVO AL VISUALIZADOR -----
   React.useEffect(() => {
@@ -210,10 +238,10 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
               <TextField
                 {...searchForm.register('target')}
                 label="Clave a buscar"
-                type="number"
+                type={isArbol ? "text" : "number"}
                 size="small"
                 error={!!searchForm.formState.errors.target}
-                helperText={searchForm.formState.errors.target?.message || `Rango: ${vMin}–${vMax}`}
+                helperText={searchForm.formState.errors.target?.message || (isArbol ? 'Admite caracteres ASCII' : `Rango: ${vMin}–${vMax}`)}
                 sx={{ minWidth: 180 }}
               />
               <Button
@@ -267,6 +295,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
                 onSetIndice={simBusqueda.setIndice}
                 onSetReproduciendo={simBusqueda.setReproduciendo}
                 onSetVelocidad={simBusqueda.setVelocidad}
+                initialMinimized={isArbol}
               />
             </Box>
           )}
@@ -284,10 +313,10 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
               <TextField
                 {...deleteForm.register('target')}
                 label="Clave a eliminar"
-                type="number"
+                type={isArbol ? "text" : "number"}
                 size="small"
                 error={!!deleteForm.formState.errors.target}
-                helperText={deleteForm.formState.errors.target?.message || `Rango: ${vMin}–${vMax}`}
+                helperText={deleteForm.formState.errors.target?.message || (isArbol ? 'Admite caracteres ASCII' : `Rango: ${vMin}–${vMax}`)}
                 sx={{ minWidth: 180 }}
               />
               <Button
@@ -374,6 +403,7 @@ export const OperationsPanel: React.FC<OperationsPanelProps> = ({
                 onSetIndice={simEliminacion.setIndice}
                 onSetReproduciendo={simEliminacion.setReproduciendo}
                 onSetVelocidad={simEliminacion.setVelocidad}
+                initialMinimized={isArbol}
               />
             </Box>
           )}

@@ -15,7 +15,6 @@ import { SearchCategorySelector, type CategoriaBusqueda } from './SearchCategory
 import { SearchThemeSelector } from './SearchThemeSelector'
 import { ArraySearchView } from './ArraySearchView'
 import { HashingView } from './HashingView'
-import { ResidueTreeView } from './ResidueTreeView'
 import { HuffmanView } from './HuffmanView'
 import { DigitalTreesView } from './DigitalTreesView'
 import { ExternalSearchView } from './ExternalSearchView'
@@ -83,10 +82,6 @@ export const SearchModule: React.FC<SearchModuleProps> = ({ onVolverAlInicio }) 
 
   if (temaActivo === 'hashing') {
     return <HashingView onVolver={handleVolverATemasInternos} />
-  }
-
-  if (temaActivo === 'arbol_residuo') {
-    return <ResidueTreeView onVolver={handleVolverATemasInternos} />
   }
 
   if (temaActivo === 'huffman') {

@@ -102,9 +102,8 @@ export function buildRadixTree(keys: string[]): { rootId: string | null; allNode
       if (curr.key === k) {
         break
       }
-      // Pad if length is odd? stringToBinary returns length multiple of 8, so always even.
-      const bits = kBin.substring(depth * 2, depth * 2 + 2)
-      if (bits.length < 2) break; // Should not happen with multiple of 8
+      let bits = kBin.substring(depth * 2, depth * 2 + 2)
+      if (bits.length === 1) bits += '0'; // Pad with 0 for odd length (5 bits)
       const index = parseInt(bits, 2)
 
       if (!curr.children[index]) {
@@ -175,8 +174,8 @@ export function busquedaArbolResiduo(keys: string[], target: string): PasoArbol[
 
     if (depth * 2 >= targetBin.length) break
 
-    const bits = targetBin.substring(depth * 2, depth * 2 + 2)
-    if (bits.length < 2) break;
+    let bits = targetBin.substring(depth * 2, depth * 2 + 2)
+    if (bits.length === 1) bits += '0';
     const index = parseInt(bits, 2)
     
     currId = curr.children[index]

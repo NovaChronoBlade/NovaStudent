@@ -57,7 +57,7 @@ export const BloquesVisualizer: React.FC<BloqueVisualizerProps> = ({ bloques, ti
               <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                 {bloques.map((b, i) => {
                   const maxVal = b.valores[b.valores.length - 1]
-                  const activo = pasoActual?.fase === 'lectura_iÍndice' && pasoActual.iÍndiceEnBloque === i
+                  const activo = pasoActual?.fase === 'lectura_indice' && pasoActual.indiceEnBloque === i
                   return (
                     <Box
                       key={i}
@@ -96,7 +96,7 @@ export const BloquesVisualizer: React.FC<BloqueVisualizerProps> = ({ bloques, ti
             {pasoActual?.bloqueActivo !== null && pasoActual?.bloqueActivo !== undefined ? (
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                 {bloques[pasoActual.bloqueActivo]?.valores.map((v, idx) => {
-                  const isComparing = pasoActual.iÍndiceEnBloque === idx
+                  const isComparing = pasoActual.indiceEnBloque === idx
                   const isMatch = isComparing && pasoActual.fase === 'coincidencia'
                   const isElim  = isComparing && (pasoActual.fase === 'eliminado' || pasoActual.fase === 'desplazamiento')
                   return (

@@ -77,8 +77,8 @@ export interface PasoExterna {
   lineaPseudocodigo: number
 }
 
-export type FuncionHash = 'mod' | 'cuadrado' | 'plegamiento' | 'truncamiento'
-export type ResolutorColision = 'anidados' | 'lineal' | 'cuadratica' | 'doble'
+export type FuncionHash = 'mod' | 'cuadrado' | 'plegamiento' | 'truncamiento' | 'modulo' | 'conversionBase'
+export type ResolutorColision = 'anidados' | 'lineal' | 'cuadratica' | 'doble' | 'enlazada' | 'overflow'
 
 // --- Configuración de la estructura (paso de setup) ---
 export interface ConfigEstructura {
@@ -87,6 +87,8 @@ export interface ConfigEstructura {
   b?: number                // tamaño de bloque (para búsquedas externas)
   funcionHash?: FuncionHash
   resolutor?: ResolutorColision
+  modoDinamica?: string
+  baseConversion?: number
 }
 
 // --- Helpers de rango según longitud ---
@@ -98,7 +100,7 @@ export function rangoSegunLongitud(longitud: number): { min: number; max: number
 }
 
 // --- Tipos de tema y etapa de navegación ---
-export type TemaAlgoritmo = 'secuencial' | 'binaria' | 'hashing' | 'arbol_digital' | 'arbol_residuo' | 'huffman' | 'secuencial-externa' | 'binaria-indexada' | 'hashing-externo' | 'arboles-b'
+export type TemaAlgoritmo = 'secuencial' | 'binaria' | 'hashing' | 'arbol_digital' | 'arbol_residuo' | 'huffman' | 'secuencial-externa' | 'binaria-indexada' | 'hashing-externo' | 'arboles-b' | 'dinamica'
 export type EtapaVista = 'config' | 'estructura' | 'operaciones'
 
 // --- Líneas de pseudocódigo por algoritmo ---

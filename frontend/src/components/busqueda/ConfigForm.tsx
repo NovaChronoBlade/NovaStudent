@@ -63,16 +63,20 @@ const buildNumField = (minV: number, maxV: number, label: string) =>
 
 const buildSchema = () =>
   z.object({
-    n: buildNumField(0, 1000, 'Tamaño'),
+    n: buildNumField(0, 1000, 'Tamaño/Cubetas'),
     longitud: buildNumField(1, 4, 'Longitud'),
     b: buildNumField(1, 100, 'Bloque').optional(),
     funcionHash: z.string().optional(),
     resolutor: z.string().optional(),
+    modoDinamica: z.string().optional(),
+    baseConversion: buildNumField(2, 36, 'Base de conversión').optional(),
   })
 
 export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => {
   const esHash = tipo === 'hashing'
-  const isExterna = ['secuencial-externa', 'binaria-indexada', 'hashing-externo', 'arboles-b'].includes(tipo)
+  const isExterna = ['secuencial-externa', 'binaria-indexada', 'hashing-externo', 'arboles-b', 'dinamica'].includes(tipo)
+  const isHashExterno = tipo === 'hashing-externo'
+  const isDinamica = tipo === 'dinamica'
 
   const {
     register,
@@ -81,36 +85,41 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => 
     control,
     setValue,
     formState: { errors },
-  } = useForm<FormData>({
+  } = useForm<FormData & { modoDinamica?: string; baseConversion?: number }>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     resolver: zodResolver(buildSchema()) as any,
     defaultValues: {
       n: 8,
       longitud: 2,
       b: isExterna ? deriveBFromN(8) : undefined,
-      funcionHash: esHash ? 'mod' : undefined,
-      resolutor: esHash ? 'anidados' : undefined,
+      funcionHash: (esHash ? 'mod' : isHashExterno ? 'modulo' : undefined) as any,
+      resolutor: (esHash ? 'anidados' : isHashExterno ? 'overflow' : undefined) as any,
+      modoDinamica: isDinamica ? 'DO' : undefined,
+      baseConversion: isHashExterno ? 7 : undefined,
     },
   })
 
   const longitudActual = watch('longitud') || 2
   const nActual = watch('n')
   const { min, max } = rangoSegunLongitud(Number(longitudActual))
+  const hashVal = watch('funcionHash')
 
   // Recalcula B automáticamente cuando cambia n (solo para búsqueda externa)
   useEffect(() => {
-    if (isExterna) {
+    if (isExterna && !isDinamica && !isHashExterno) {
       setValue('b', deriveBFromN(Number(nActual)))
     }
-  }, [nActual, isExterna, setValue])
+  }, [nActual, isExterna, isDinamica, isHashExterno, setValue])
 
-  const onSubmit = (data: FormData) => {
+  const onSubmit = (data: any) => {
     onConfirmar({
       n: Number(data.n),
       longitud: Number(data.longitud),
       b: data.b ? Number(data.b) : undefined,
-      funcionHash: (data.funcionHash || 'mod') as FuncionHash,
-      resolutor: (data.resolutor || 'anidados') as ResolutorColision,
+      funcionHash: data.funcionHash,
+      resolutor: data.resolutor,
+      modoDinamica: data.modoDinamica,
+      baseConversion: data.baseConversion ? Number(data.baseConversion) : undefined,
     })
   }
 
@@ -122,8 +131,9 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => 
     arbol_digital: 'Árbol Digital',
     arbol_residuo: 'Árbol por Residuos',
     'secuencial-externa': 'Búsqueda Secuencial Externa',
-    'binaria-indexada': 'Búsqueda Binaria / Indexada',
-    'hashing-externo': 'Hashing Dinámico / Extensible',
+    'binaria-indexada': 'Búsqueda Binaria Externa',
+    'hashing-externo': 'Búsqueda Hash Externa',
+    'dinamica': 'Búsqueda Dinámica',
     'arboles-b': 'Árboles B y B+',
   }
 
@@ -148,13 +158,13 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => 
           </Stack>
 
           {/* Formulario */}
-          <Box component="form" onSubmit={handleSubmit(onSubmit)}>
+          <Box component="form" onSubmit={handleSubmit(onSubmit as any)}>
             <Stack sx={{ gap: 2.5 }}>
               {/* Tamaño n */}
               <Box>
                 <TextField
                   {...register('n')}
-                  label="Tamaño de la estructura (n)"
+                  label={isDinamica ? "Cubetas Iniciales (n)" : isHashExterno ? "Tamaño Área Primaria (n)" : "Tamaño de la estructura (n)"}
                   type="number"
                   fullWidth
                   error={!!errors.n}
@@ -187,30 +197,57 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => 
                 <Box>
                   <TextField
                     {...register('b')}
-                    label="Tamaño del Bloque (B)"
+                    label={isDinamica || isHashExterno ? "Registros por Bloque (B)" : "Tamaño del Bloque (B)"}
                     type="number"
                     fullWidth
                     error={!!errors.b}
                     helperText={
                       errors.b?.message ||
-                      `Calculado automáticamente: B = ⌊√n⌋ = ${deriveBFromN(Number(nActual))} (capacidad de cada nodo/cubeta)`
+                      (isDinamica || isHashExterno
+                        ? `Capacidad máxima por bloque/cubeta`
+                        : `Calculado automáticamente: B = ⌊√n⌋ = ${deriveBFromN(Number(nActual))} (capacidad de cada nodo)`)
                     }
                     slotProps={{
-                      htmlInput: { min: 1, max: 100, readOnly: true },
-                      input: { sx: { bgcolor: 'action.hover', cursor: 'default' } },
+                      htmlInput: { min: 1, max: 100, readOnly: (!isDinamica && !isHashExterno) },
+                      input: { sx: (!isDinamica && !isHashExterno) ? { bgcolor: 'action.hover', cursor: 'default' } : undefined },
                     }}
                   />
                 </Box>
               )}
 
+              {/* Opciones exclusivas de Dinamica */}
+              {isDinamica && (
+                <Controller
+                  name="modoDinamica"
+                  control={control}
+                  defaultValue="total"
+                  render={({ field }) => (
+                    <FormControl fullWidth error={!!errors.modoDinamica}>
+                      <InputLabel id="dinamica-modo-label">Modo Dinámico *</InputLabel>
+                      <Select
+                        {...field}
+                        labelId="dinamica-modo-label"
+                        label="Modo Dinámico *"
+                      >
+                        <MenuItem value="total">Expansión / Reducción Total (x2 / ÷2)</MenuItem>
+                        <MenuItem value="parcial">Expansión / Reducción Parcial (x1.5 / ÷1.5)</MenuItem>
+                      </Select>
+                      <FormHelperText>
+                        Reglas de expansión y reducción de la estructura basadas en la D.O.
+                      </FormHelperText>
+                    </FormControl>
+                  )}
+                />
+              )}
+
               {/* Opciones exclusivas de Hashing */}
-              {esHash && (
+              {(esHash || isHashExterno) && (
                 <>
                   {/* Función Hash */}
                   <Controller
                     name="funcionHash"
                     control={control}
-                    defaultValue="mod"
+                    defaultValue={(isHashExterno ? "modulo" : "mod") as any}
                     render={({ field }) => (
                       <FormControl fullWidth error={!!errors.funcionHash}>
                         <InputLabel id="hash-func-label">Función Hash *</InputLabel>
@@ -218,12 +255,12 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => 
                           {...field}
                           labelId="hash-func-label"
                           label="Función Hash *"
-                          value={field.value || 'mod'}
                         >
-                          <MenuItem value="mod">Función Hash Mod (Módulo: clave ≥ N)</MenuItem>
+                          <MenuItem value={isHashExterno ? "modulo" : "mod"}>Función Hash Mod (Módulo: clave ≥ N)</MenuItem>
                           <MenuItem value="cuadrado">Función Cuadrado (Centro al Cuadrado / Mid-Square)</MenuItem>
                           <MenuItem value="plegamiento">Plegamiento (Folding: suma de bloques)</MenuItem>
                           <MenuItem value="truncamiento">Truncamiento (Truncation: selección de dígitos)</MenuItem>
+                          {isHashExterno && <MenuItem value="conversionBase">Conversión de Base</MenuItem>}
                         </Select>
                         <FormHelperText>
                           {errors.funcionHash?.message || 'Método matemático para generar la dirección base.'}
@@ -232,11 +269,25 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => 
                     )}
                   />
 
+                  {hashVal === 'conversionBase' as any && (
+                    <Box>
+                      <TextField
+                        {...register('baseConversion')}
+                        label="Base a Convertir"
+                        type="number"
+                        fullWidth
+                        error={!!errors.baseConversion}
+                        helperText={errors.baseConversion?.message || 'Base numérica (ej. 7)'}
+                        slotProps={{ htmlInput: { min: 2, max: 36 } }}
+                      />
+                    </Box>
+                  )}
+
                   {/* Resolutor de colisiones */}
                   <Controller
                     name="resolutor"
                     control={control}
-                    defaultValue="anidados"
+                    defaultValue={(isHashExterno ? "overflow" : "anidados") as any}
                     render={({ field }) => (
                       <FormControl fullWidth error={!!errors.resolutor}>
                         <InputLabel id="resolutor-label">Solución de Colisiones *</InputLabel>
@@ -244,12 +295,13 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => 
                           {...field}
                           labelId="resolutor-label"
                           label="Solución de Colisiones *"
-                          value={field.value || 'anidados'}
                         >
-                          <MenuItem value="anidados">Arreglos Anidados (Encadenamiento / Chaining)</MenuItem>
-                          <MenuItem value="lineal">Prueba Lineal (Linear Probing: +1, +2, +3...)</MenuItem>
-                          <MenuItem value="cuadratica">Prueba Cuadrática (Quadratic Probing: +1², +2², +3²...)</MenuItem>
-                          <MenuItem value="doble">Doble Función Hash (Double Hashing: salto h2)</MenuItem>
+                          {!isHashExterno && <MenuItem value="anidados">Arreglos Anidados (Encadenamiento / Chaining)</MenuItem>}
+                          {!isHashExterno && <MenuItem value="lineal">Prueba Lineal (Linear Probing: +1, +2, +3...)</MenuItem>}
+                          {!isHashExterno && <MenuItem value="cuadratica">Prueba Cuadrática (Quadratic Probing: +1², +2², +3²...)</MenuItem>}
+                          {!isHashExterno && <MenuItem value="doble">Doble Función Hash (Double Hashing: salto h2)</MenuItem>}
+                          {isHashExterno && <MenuItem value="enlazada">Área de Excedentes Enlazada</MenuItem>}
+                          {isHashExterno && <MenuItem value="overflow">Área de Overflow Común</MenuItem>}
                         </Select>
                         <FormHelperText>
                           {errors.resolutor?.message || 'Estrategia para resolver direcciones ocupadas.'}

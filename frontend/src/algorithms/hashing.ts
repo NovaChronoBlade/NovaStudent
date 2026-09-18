@@ -61,17 +61,25 @@ export function calcularIndiceHash(
       }
     }
     case 'truncamiento': {
-      const str = vAbs.toString().padStart(longitud, '0')
-      let truncStr = ''
-      for (let i = 0; i < str.length; i += 2) {
-        truncStr += str[i]
-      }
-      if (!truncStr) truncStr = str[0] || '0'
-      const truncVal = parseInt(truncStr, 10)
-      const idx = truncVal % tamaño
+      const sStr = vAbs.toString()
+      const nRequeridos = Math.max(1, tamaño.toString().length - 1)
+      let r = ''
+      for (let i = 0; i < sStr.length && r.length < nRequeridos; i += 2) r += sStr[i]
+      if (r === '') r = '0'
+      const baseVal = parseInt(r, 10)
+      const idx = baseVal % tamaño
       return {
         indice: idx,
-        explicacion: `Truncamiento: '${str}' → Dígitos '${truncStr}' (${truncVal}) mod ${tamaño} = ${idx} → posición ${p(idx)}.`,
+        explicacion: `Truncamiento: extrae pos pares de ${clave} → ${baseVal}. Mod ${tamaño} = ${idx} → pos ${p(idx)}.`,
+      }
+    }
+    case 'modulo':
+    case 'conversionBase':
+    default: {
+      const idx = vAbs % tamaño
+      return {
+        indice: idx,
+        explicacion: `Hash (Fallback/Modulo/Base): ${clave} mod ${tamaño} = ${idx} → pos ${p(idx)}.`,
       }
     }
   }

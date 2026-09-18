@@ -8,7 +8,7 @@
  *      - HashingView
  *      - HuffmanView
  *   3. Si elige "Búsquedas Externas":
- *      - ExternalSearchView (métodos e indexación en memoria secundaria)
+ *      - ExternalSearchMainView (Secuencial, Binaria, Hash, Dinámica — con lógica real)
  */
 import React, { useState } from 'react'
 import { SearchCategorySelector, type CategoriaBusqueda } from './SearchCategorySelector'
@@ -17,9 +17,11 @@ import { ArraySearchView } from './ArraySearchView'
 import { HashingView } from './HashingView'
 import { HuffmanView } from './HuffmanView'
 import { DigitalTreesView } from './DigitalTreesView'
-import { ExternalSearchView } from './ExternalSearchView'
-import { ExternalBlockSearchView } from './ExternalBlockSearchView'
-import { EstructurasDinamicasView } from './EstructurasDinamicasView'
+import { ExternalSearchMainView } from './ExternalSearchMainView'
+import { TabSecuencial } from './busquedasExternas/TabSecuencial'
+import { TabBinaria } from './busquedasExternas/TabBinaria'
+import { TabHashExterna } from './busquedasExternas/TabHashExterna'
+import { TabDinamica } from './busquedasExternas/TabDinamica'
 import { HelpDialog } from '../components/busqueda/HelpDialog'
 import type { TemaAlgoritmo } from '../algorithms/types'
 
@@ -42,19 +44,28 @@ export const SearchModule: React.FC<SearchModuleProps> = ({ onVolverAlInicio }) 
     )
   }
 
+  // 2. Búsquedas Externas
   if (categoriaActiva === 'externas') {
-    if (temaActivo === 'estructuras-dinamicas') {
-      return <EstructurasDinamicasView onVolver={() => setTemaActivo(null)} />
-    }
-    if (temaActivo === 'secuencial-externa' || temaActivo === 'binaria-indexada' || temaActivo === 'hashing-externo' || temaActivo === 'arboles-b') {
+    if (temaActivo === null) {
       return (
-        <ExternalBlockSearchView
-          tipo={temaActivo}
-          onVolver={() => setTemaActivo(null)}
+        <ExternalSearchMainView
+          onVolver={() => setCategoriaActiva(null)}
+          onSeleccionarMetodo={(id) => setTemaActivo(id)}
         />
       )
     }
-    return <ExternalSearchView onVolver={() => setCategoriaActiva(null)} onSeleccionarMetodo={(id) => setTemaActivo(id)} />
+
+    if (temaActivo === 'secuencial-externa') return <TabSecuencial onVolver={() => setTemaActivo(null)} />
+    if (temaActivo === 'binaria-externa') return <TabBinaria onVolver={() => setTemaActivo(null)} />
+    if (temaActivo === 'hash-externa') return <TabHashExterna onVolver={() => setTemaActivo(null)} />
+    if (temaActivo === 'dinamica-externa') return <TabDinamica onVolver={() => setTemaActivo(null)} />
+
+    return (
+      <div style={{ textAlign: 'center', padding: '50px' }}>
+        <h2>Módulo en construcción: {temaActivo}</h2>
+        <button onClick={() => setTemaActivo(null)}>Volver</button>
+      </div>
+    )
   }
 
   // 3. Búsquedas Internas: Selector de Técnicas

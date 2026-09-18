@@ -57,11 +57,12 @@ export const CollisionDialog: React.FC<CollisionDialogProps> = ({
 
   const pasoActual = pasosColision[stepIdx]
 
+  const baseResolutor = (['enlazada', 'overflow'].includes(resolutor) ? 'anidados' : resolutor) as 'anidados' | 'lineal' | 'cuadratica' | 'doble'
   const infoResolutor = {
     anidados: {
       nombre: 'Arreglos Anidados (Encadenamiento)',
       pseudo: PSEUDO_ENCADENAMIENTO,
-      desc: 'El clave se inserta al final del arreglo o lista anidada en la celda original.',
+      desc: 'La clave se inserta al final del arreglo o lista anidada en la celda original.',
     },
     lineal: {
       nombre: 'Prueba Lineal (Linear Probing)',
@@ -78,7 +79,7 @@ export const CollisionDialog: React.FC<CollisionDialogProps> = ({
       pseudo: PSEUDO_DOBLE,
       desc: 'Se realiza la exploración usando un tamaño de salto h2: (h1 + i * h2) mod N.',
     },
-  }[resolutor] || {
+  }[baseResolutor] || {
     nombre: 'Arreglos Anidados',
     pseudo: PSEUDO_ENCADENAMIENTO,
     desc: 'Encadenando clave.',

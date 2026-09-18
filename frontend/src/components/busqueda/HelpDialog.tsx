@@ -23,7 +23,7 @@ import secuencialHelp from '../../content/help/secuencial.md?raw'
 import binariaHelp from '../../content/help/binaria.md?raw'
 import hashingHelp from '../../content/help/hashing.md?raw'
 
-const TEORIA: Record<TemaAlgoritmo, string> = {
+const TEORIA: Partial<Record<TemaAlgoritmo, string>> = {
   secuencial: secuencialHelp,
   binaria: binariaHelp,
   hashing: hashingHelp,

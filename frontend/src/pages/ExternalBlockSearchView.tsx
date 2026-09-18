@@ -29,7 +29,7 @@ import {
 } from '../algorithms/externalSearch'
 import { BloquesVisualizer } from '../components/busqueda/BloquesVisualizer'
 
-type TipoExterno = 'secuencial-externa' | 'binaria-indexada' | 'hashing-externo' | 'aÁárboles-b'
+type TipoExterno = 'secuencial-externa' | 'binaria-indexada' | 'hashing-externo' | 'arboles-b'
 
 interface Props {
   tipo: TipoExterno
@@ -40,7 +40,7 @@ const TITULOS: Record<TipoExterno, string> = {
   'secuencial-externa': 'Búsqueda Secuencial Externa',
   'binaria-indexada': 'Búsqueda Binaria / Indexada',
   'hashing-externo': 'Hashing Dinámico / Extensible',
-  'aÁárboles-b': 'ÁÁárboles B y B+',
+  'arboles-b': 'Árboles B y B+',
 }
 
 const COMPLEJIDAD: Record<TipoExterno, { mejor: string; promedio: string; peor: string; espacio: string; nota: string }> = {
@@ -65,12 +65,12 @@ const COMPLEJIDAD: Record<TipoExterno, { mejor: string; promedio: string; peor: 
     espacio: 'O(1) bloque RAM',
     nota: 'Mapea claves a cubetas de disco. Altamente eficiente si la función hash distribuye bien.',
   },
-  'aÁárboles-b': {
+  'arboles-b': {
     mejor: 'O(1) bloque',
     promedio: 'O(log_B(N)) bloques',
     peor: 'O(log_B(N)) bloques',
     espacio: 'O(1) bloque RAM',
-    nota: 'Minimiza la altura del áárbol maximizando las ramificaciones por bloque.',
+    nota: 'Minimiza la altura del árbol maximizando las ramificaciones por bloque.',
   },
 }
 
@@ -108,31 +108,29 @@ export const ExternalBlockSearchView: React.FC<Props> = ({ tipo, onVolver }) => 
     let b = [...bloques]
     for (const v of nuevos) b = insertarEnBloques(b, v, config.b)
     setBloques(b)
-    setPasoViz(undefined)
-    showSnack(`Se insertaron ${nuevos.length} valores aleatorios.`, 'success')
   }
 
   const handleLimpiarTodo = () => {
     setBloques([])
     setPasoViz(undefined)
-    showSnack('Estructura limpiada.', 'success')
+    showSnack('Estructura limpiada', 'info')
   }
 
   const storageKey = `novastudent_ext_${tipo}`
   const guardar = () => {
     if (!config) return
     localStorage.setItem(storageKey, JSON.stringify({ config, bloques }))
-    showSnack('Estado guardado.', 'success')
+    showSnack('Estructura guardada en memoria persistente.', 'success')
   }
   const recuperar = () => {
-    const raw = localStorage.getItem(storageKey)
-    if (!raw) { showSnack('No hay estado guardado.', 'warning'); return }
-    const parsed = JSON.parse(raw)
+    const data = localStorage.getItem(storageKey)
+    if (!data) { showSnack('No hay datos guardados para este tema.', 'warning'); return }
+    const parsed = JSON.parse(data)
     setConfig(parsed.config)
     setBloques(parsed.bloques)
     setEtapa('estructura')
     setPasoViz(undefined)
-    showSnack('Estado recuperado.', 'success')
+    showSnack('Estructura recuperada exitosamente.', 'success')
   }
 
   if (etapa === 'config') {
@@ -151,21 +149,24 @@ export const ExternalBlockSearchView: React.FC<Props> = ({ tipo, onVolver }) => 
 
   return (
     <>
-      <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', px: 3, py: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Stack sx={{ flexDirection: 'row', alignItems: 'center', gap: 1 }}>
-          <IconButton
-            onClick={() => { setEtapa('config'); setBloques([]); setPasoViz(undefined) }}
-            size="small" color="primary"
-          >
-            <ArrowBackIcon />
-          </IconButton>
-          <Typography variant="body2" color="text.secondary">
-            Módulo de Búsqueda / {titulo} / Interacción
-          </Typography>
-        </Stack>
-        <Stack sx={{ flexDirection: 'row', gap: 1 }}>
-          <Tooltip title="Guardar estado"><IconButton size="small" onClick={guardar}><SaveIcon sx={{ fontSize: 20 }} /></IconButton></Tooltip>
-          <Tooltip title="Recuperar estado"><IconButton size="small" onClick={recuperar}><RestoreIcon sx={{ fontSize: 20 }} /></IconButton></Tooltip>
+      <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', px: 2, py: 1 }}>
+        <Stack sx={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Stack sx={{ flexDirection: 'row', alignItems: 'center', gap: 1 }}>
+            <IconButton
+              onClick={() => { setEtapa('config'); setBloques([]); setPasoViz(undefined) }}
+              size="small"
+              color="primary"
+            >
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant="body2" color="text.secondary">
+              Módulo de Búsqueda / {titulo} / Interacción
+            </Typography>
+          </Stack>
+          <Stack sx={{ flexDirection: 'row', gap: 1 }}>
+            <Tooltip title="Guardar"><IconButton onClick={guardar} size="small"><SaveIcon /></IconButton></Tooltip>
+            <Tooltip title="Recuperar"><IconButton onClick={recuperar} size="small"><RestoreIcon /></IconButton></Tooltip>
+          </Stack>
         </Stack>
       </Box>
 
@@ -192,6 +193,8 @@ export const ExternalBlockSearchView: React.FC<Props> = ({ tipo, onVolver }) => 
             </Card>
 
             <InsertForm 
+              longitud={config?.longitud || 3}
+              slotsLibres={(config?.n || 0) - totalRegistros}
               onInsertar={(v) => {
                 if (bloques.some(b => b.valores.includes(v))) {
                   showSnack(`El valor ${v} ya existe en la estructura.`)
@@ -200,10 +203,8 @@ export const ExternalBlockSearchView: React.FC<Props> = ({ tipo, onVolver }) => 
                 setBloques(prev => insertarEnBloques(prev, v, config!.b))
                 setPasoViz(undefined)
               }}
-              onRandom={handleLlenarAleatorio}
-              onClear={handleLimpiarTodo}
+              onLlenarAleatorio={handleLlenarAleatorio}
               disabled={totalRegistros >= (config?.n || 0)}
-              config={config as typeof config & { tipo?: any }}
             />
 
             <Box sx={{ mt: 3 }}>

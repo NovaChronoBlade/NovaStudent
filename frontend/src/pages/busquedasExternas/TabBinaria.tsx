@@ -151,44 +151,23 @@ export const TabBinaria: React.FC<Props> = ({ onVolver }) => {
                   framesEliminacion={hook.framesEliminacion}
                   onFrameChange={(frame) => {
                     if (frame) {
-                      hook.setMensaje(frame.mensaje || null)
+                      if (frame.arregloSnapshot) {
+                        hook.setArregloVisual(frame.arregloSnapshot)
+                      }
                       hook.setResaltados(frame.resaltados as any)
                     } else {
+                      hook.setArregloVisual(null)
                       hook.setResaltados({})
                     }
                   }}
-                  onLimpiarAnimacion={() => hook.setResaltados({})}
+                  onLimpiarAnimacion={() => {
+                    hook.setArregloVisual(null)
+                    hook.setResaltados({})
+                  }}
                 />
                 <Divider sx={{ my: 3 }} />
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  Las animaciones y simulaciones se ejecutan automáticamente al realizar una búsqueda (al estilo Búsquedas Internas).
-                </Typography>
-              </CardContent>
-            </Card>
-          </Box>
-
-          <Box>
-            <Card sx={{ position: 'sticky', top: 16 }}>
-              <CardContent>
-                <Typography variant="h6" color="primary.main" sx={{ mb: 2 }}>Complejidad (I/O)</Typography>
-                <Stack sx={{ gap: 1.5 }}>
-                  {[
-                    { label: 'Mejor caso',     valor: 'O(1) bloques' },
-                    { label: 'Caso promedio',   valor: 'O(log(N/B)) bloques' },
-                    { label: 'Peor caso',       valor: 'O(log(N/B)) bloques' },
-                    { label: 'Espacio aux.',    valor: 'O(1) bloque RAM' },
-                  ].map(({ label, valor }) => (
-                    <Box key={label} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Typography variant="body2" color="text.secondary">{label}</Typography>
-                      <Typography variant="body1" sx={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'secondary.main' }}>
-                        {valor}
-                      </Typography>
-                    </Box>
-                  ))}
-                </Stack>
-                <Divider sx={{ my: 2 }} />
-                <Typography variant="caption" color="text.secondary">
-                  Requiere que los bloques estén ordenados. Salta a la mitad del espacio de bloques iterativamente comparando con el último elemento del bloque candidato.
+                  Las animaciones y simulaciones se ejecutan paso a paso en el reproductor integrado.
                 </Typography>
               </CardContent>
             </Card>
@@ -196,7 +175,15 @@ export const TabBinaria: React.FC<Props> = ({ onVolver }) => {
         </Box>
       </Container>
       
-      <Snackbar open={!!mensaje} autoHideDuration={4000} onClose={closeSnack} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+      <Snackbar
+        open={!!mensaje}
+        autoHideDuration={4000}
+        onClose={(_, reason) => {
+          if (reason === 'clickaway') return
+          closeSnack()
+        }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
         {mensaje ? <Alert severity={sev(mensaje.tipo)} onClose={closeSnack} variant="filled">{mensaje.texto}</Alert> : <div />}
       </Snackbar>
     </Box>

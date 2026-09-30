@@ -29,6 +29,9 @@ export interface UseBloquesExtReturn {
   framesEliminacion: AnimFrame[]
   setMensaje: (m: Mensaje | null) => void
   setResaltados: (r: Record<number, TipoResaltado>) => void
+  setArregloVisual: (arr: (string | null)[] | null) => void
+  setFramesBusqueda: (f: AnimFrame[]) => void
+  setFramesEliminacion: (f: AnimFrame[]) => void
   crearEstructura: (cantidad: number, digitos: number) => void
   insertar: (clave: string) => void
   buscar: (clave: string, tipo: 'Secuencial' | 'Binaria') => void
@@ -40,6 +43,7 @@ export interface UseBloquesExtReturn {
 
 export function useBloquesExtState(): UseBloquesExtReturn {
   const [estado, setEstado] = useState<EstadoBloquesExt | null>(null)
+  const [arregloVisual, setArregloVisual] = useState<(string | null)[] | null>(null)
   const [mensaje, setMensaje] = useState<Mensaje | null>(null)
   const [resaltados, setResaltados] = useState<Record<number, TipoResaltado>>({})
   const [framesBusqueda, setFramesBusqueda] = useState<AnimFrame[]>([])
@@ -63,7 +67,10 @@ export function useBloquesExtState(): UseBloquesExtReturn {
     }
     const nuevo = crearEstadoBloquesExt(cantidad, digitos)
     setEstado(nuevo)
+    setArregloVisual(null)
     setResaltados({})
+    setFramesBusqueda([])
+    setFramesEliminacion([])
     setMensaje({
       texto: `Estructura creada: ${nuevo.config.cantidadBloques} bloques × ${nuevo.config.tamanoBloque}`,
       tipo: 'success',
@@ -76,6 +83,7 @@ export function useBloquesExtState(): UseBloquesExtReturn {
     setMensaje(m)
     if (indice < 0) return
     setEstado(nuevoEstado)
+    setArregloVisual(null)
     limpiarAnimacion()
     setResaltados({ [indice]: 'insertado' })
     const t = setTimeout(() => setResaltados({}), 1200)
@@ -90,6 +98,7 @@ export function useBloquesExtState(): UseBloquesExtReturn {
 
     limpiarAnimacion()
     setResaltados({})
+    const snapshotActual = obtenerArregloSB(estado)
 
     if (tipo === 'Secuencial') {
       const res: ResultadoSBExterna = resolverSecuencialPorBloques(estado, clave.trim())
@@ -100,22 +109,25 @@ export function useBloquesExtState(): UseBloquesExtReturn {
         currResaltados = { [idx]: 'comparando' }
         frames.push({
           resaltados: currResaltados,
-          mensaje: { texto: `Comparando fin del bloque ${i+1}`, tipo: 'info' }
+          mensaje: { texto: `Paso ${frames.length + 1}: Comparando con el final del bloque ${i + 1}`, tipo: 'info' },
+          arregloSnapshot: snapshotActual,
         })
       })
       res.rutaRecorrido.forEach((idx) => {
         currResaltados = { [idx]: 'buscando' }
         frames.push({
           resaltados: currResaltados,
-          mensaje: { texto: `Buscando en posición ${idx}`, tipo: 'info' }
+          mensaje: { texto: `Paso ${frames.length + 1}: Buscando en posición ${idx + 1}`, tipo: 'info' },
+          arregloSnapshot: snapshotActual,
         })
       })
       
       frames.push({
         resaltados: res.encontrado ? { [res.indice]: 'encontrado' } : {},
         mensaje: res.encontrado 
-          ? { texto: `Clave "${clave}" encontrada en ${res.pasos} pasos`, tipo: 'success' }
-          : { texto: `Clave "${clave}" no encontrada (${res.pasos} pasos)`, tipo: 'danger' }
+          ? { texto: `✓ Clave "${clave}" encontrada en posición ${res.indice + 1} (${res.pasos} pasos)`, tipo: 'success' }
+          : { texto: `✕ Clave "${clave}" no encontrada (${res.pasos} pasos)`, tipo: 'danger' },
+        arregloSnapshot: snapshotActual,
       })
       setFramesBusqueda(frames)
 
@@ -128,22 +140,25 @@ export function useBloquesExtState(): UseBloquesExtReturn {
         currResaltados = { [idx]: 'comparando' }
         frames.push({
           resaltados: currResaltados,
-          mensaje: { texto: `Buscando bloque (binaria) - iteración ${i+1}`, tipo: 'info' }
+          mensaje: { texto: `Fase 1 (Binaria): Evaluando bloque candidato en iteración ${i + 1}`, tipo: 'info' },
+          arregloSnapshot: snapshotActual,
         })
       })
       res.rutaFase2.forEach((idx) => {
         currResaltados = { [idx]: 'buscando' }
         frames.push({
           resaltados: currResaltados,
-          mensaje: { texto: `Buscando registro en posición ${idx}`, tipo: 'info' }
+          mensaje: { texto: `Fase 2: Inspeccionando registro en posición ${idx + 1}`, tipo: 'info' },
+          arregloSnapshot: snapshotActual,
         })
       })
       
       frames.push({
         resaltados: res.encontrado ? { [res.indice]: 'encontrado' } : {},
         mensaje: res.encontrado 
-          ? { texto: `Clave "${clave}" encontrada en ${res.pasos} pasos`, tipo: 'success' }
-          : { texto: `Clave "${clave}" no encontrada (${res.pasos} pasos)`, tipo: 'danger' }
+          ? { texto: `✓ Clave "${clave}" encontrada en posición ${res.indice + 1} (${res.pasos} pasos)`, tipo: 'success' }
+          : { texto: `✕ Clave "${clave}" no encontrada (${res.pasos} pasos)`, tipo: 'danger' },
+        arregloSnapshot: snapshotActual,
       })
       setFramesBusqueda(frames)
     }
@@ -155,6 +170,7 @@ export function useBloquesExtState(): UseBloquesExtReturn {
     if (err) { setMensaje(err); return }
 
     limpiarAnimacion()
+    const snapshotConClave = obtenerArregloSB(estado)
 
     if (tipo === 'Secuencial') {
       const res = resolverSecuencialPorBloques(estado, clave.trim())
@@ -163,25 +179,49 @@ export function useBloquesExtState(): UseBloquesExtReturn {
       
       res.rutaComparacion.forEach((idx, i) => {
         currResaltados = { [idx]: 'comparando' }
-        frames.push({ resaltados: currResaltados, mensaje: { texto: `Comparando fin de bloque ${i+1}`, tipo: 'info' } })
+        frames.push({
+          resaltados: currResaltados,
+          mensaje: { texto: `Paso ${frames.length + 1}: Comparando con fin del bloque ${i + 1}`, tipo: 'info' },
+          arregloSnapshot: snapshotConClave,
+        })
       })
       res.rutaRecorrido.forEach((idx) => {
         currResaltados = { [idx]: 'buscando' }
-        frames.push({ resaltados: currResaltados, mensaje: { texto: `Buscando en posición ${idx}`, tipo: 'info' } })
+        frames.push({
+          resaltados: currResaltados,
+          mensaje: { texto: `Paso ${frames.length + 1}: Buscando en posición ${idx + 1}`, tipo: 'info' },
+          arregloSnapshot: snapshotConClave,
+        })
       })
       
       if (!res.encontrado) {
-        frames.push({ resaltados: {}, mensaje: { texto: `Clave "${clave}" no encontrada`, tipo: 'danger' } })
+        frames.push({
+          resaltados: {},
+          mensaje: { texto: `Clave "${clave}" no encontrada. No se puede eliminar.`, tipo: 'danger' },
+          arregloSnapshot: snapshotConClave,
+        })
+        setMensaje({ texto: `Clave "${clave}" no encontrada`, tipo: 'danger' })
       } else {
-        frames.push({ resaltados: { [res.indice]: 'eliminando' }, mensaje: { texto: `Eliminando clave en posición ${res.indice}`, tipo: 'warning' } })
-        frames.push({ resaltados: {}, mensaje: { texto: `Clave eliminada`, tipo: 'success' } })
+        const { nuevoEstado, mensaje: mElim } = eliminarClaveSB(estado, clave.trim())
+        const snapshotSinClave = obtenerArregloSB(nuevoEstado)
+
+        // Frame de marcado para eliminación (el elemento sigue visible en rojo)
+        frames.push({
+          resaltados: { [res.indice]: 'eliminando' },
+          mensaje: { texto: `Clave "${clave}" localizada en posición ${res.indice + 1}. Marcando para eliminar...`, tipo: 'warning' },
+          arregloSnapshot: snapshotConClave,
+        })
+        // Frame final: se remueve de la estructura con éxito
+        frames.push({
+          resaltados: {},
+          mensaje: mElim,
+          arregloSnapshot: snapshotSinClave,
+        })
+        
+        setEstado(nuevoEstado)
       }
       setFramesEliminacion(frames)
       
-      if (res.encontrado) {
-        const { nuevoEstado } = eliminarClaveSB(estado!, clave.trim())
-        setEstado(nuevoEstado)
-      }
     } else {
       const res = resolverBinariaExterna(estado, clave.trim())
       const frames: AnimFrame[] = []
@@ -189,25 +229,48 @@ export function useBloquesExtState(): UseBloquesExtReturn {
       
       res.rutaFase1.forEach((idx, i) => {
         currResaltados = { [idx]: 'comparando' }
-        frames.push({ resaltados: currResaltados, mensaje: { texto: `Comparando bloque (binaria) ${i+1}`, tipo: 'info' } })
+        frames.push({
+          resaltados: currResaltados,
+          mensaje: { texto: `Fase 1 (Binaria): Evaluando bloque ${i + 1}`, tipo: 'info' },
+          arregloSnapshot: snapshotConClave,
+        })
       })
       res.rutaFase2.forEach((idx) => {
         currResaltados = { [idx]: 'buscando' }
-        frames.push({ resaltados: currResaltados, mensaje: { texto: `Buscando registro en posición ${idx}`, tipo: 'info' } })
+        frames.push({
+          resaltados: currResaltados,
+          mensaje: { texto: `Fase 2: Inspeccionando registro en posición ${idx + 1}`, tipo: 'info' },
+          arregloSnapshot: snapshotConClave,
+        })
       })
       
       if (!res.encontrado) {
-        frames.push({ resaltados: {}, mensaje: { texto: `Clave "${clave}" no encontrada`, tipo: 'danger' } })
+        frames.push({
+          resaltados: {},
+          mensaje: { texto: `Clave "${clave}" no encontrada. No se puede eliminar.`, tipo: 'danger' },
+          arregloSnapshot: snapshotConClave,
+        })
+        setMensaje({ texto: `Clave "${clave}" no encontrada`, tipo: 'danger' })
       } else {
-        frames.push({ resaltados: { [res.indice]: 'eliminando' }, mensaje: { texto: `Eliminando clave en posición ${res.indice}`, tipo: 'warning' } })
-        frames.push({ resaltados: {}, mensaje: { texto: `Clave eliminada`, tipo: 'success' } })
-      }
-      setFramesEliminacion(frames)
-      
-      if (res.encontrado) {
-        const { nuevoEstado } = eliminarClaveSB(estado!, clave.trim())
+        const { nuevoEstado, mensaje: mElim } = eliminarClaveSB(estado, clave.trim())
+        const snapshotSinClave = obtenerArregloSB(nuevoEstado)
+
+        // Frame de marcado para eliminación (el elemento sigue visible en rojo)
+        frames.push({
+          resaltados: { [res.indice]: 'eliminando' },
+          mensaje: { texto: `Clave "${clave}" localizada en posición ${res.indice + 1}. Marcando para eliminar...`, tipo: 'warning' },
+          arregloSnapshot: snapshotConClave,
+        })
+        // Frame final: se remueve de la estructura con éxito
+        frames.push({
+          resaltados: {},
+          mensaje: mElim,
+          arregloSnapshot: snapshotSinClave,
+        })
+        
         setEstado(nuevoEstado)
       }
+      setFramesEliminacion(frames)
     }
   }, [estado, limpiarAnimacion])
 
@@ -215,8 +278,11 @@ export function useBloquesExtState(): UseBloquesExtReturn {
     if (!estado) return
     limpiarAnimacion()
     setEstado(prev => prev ? { ...prev, datos: [] } : null)
+    setArregloVisual(null)
     setResaltados({})
-    setMensaje({ texto: 'Estructura limpiada correctamente', tipo: 'success' })
+    setFramesBusqueda([])
+    setFramesEliminacion([])
+    setMensaje({ texto: 'Estructura y operaciones limpiadas correctamente', tipo: 'success' })
   }, [estado, limpiarAnimacion])
 
   const guardar = useCallback((tipo: 'Secuencial' | 'Binaria') => {
@@ -232,14 +298,18 @@ export function useBloquesExtState(): UseBloquesExtReturn {
     if (!raw) { setMensaje({ texto: 'No hay estado guardado', tipo: 'warning' }); return }
     const parsed = JSON.parse(raw)
     setEstado(parsed.estado)
+    setArregloVisual(null)
     setResaltados({})
+    setFramesBusqueda([])
+    setFramesEliminacion([])
     setMensaje({ texto: 'Estructura recuperada', tipo: 'success' })
   }, [])
 
-  const arreglo = estado ? obtenerArregloSB(estado) : []
+  const arreglo = arregloVisual || (estado ? obtenerArregloSB(estado) : [])
 
   return {
     estado, arreglo, mensaje, resaltados, framesBusqueda, framesEliminacion,
-    setMensaje, setResaltados, crearEstructura, insertar, buscar, eliminar, limpiar, guardar, recuperar,
+    setMensaje, setResaltados, setArregloVisual, setFramesBusqueda, setFramesEliminacion,
+    crearEstructura, insertar, buscar, eliminar, limpiar, guardar, recuperar,
   }
 }

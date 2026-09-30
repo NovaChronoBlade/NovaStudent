@@ -20,17 +20,17 @@ interface ExternalSearchMainViewProps {
 const METODOS_EXTERNOS = [
   {
     id: 'secuencial-externa',
-    titulo: 'Búsqueda Secuencial Externa',
+    titulo: 'Búsqueda lineal',
     color: '#1E2761',
   },
   {
     id: 'binaria-externa',
-    titulo: 'Búsqueda Binaria / Indexada',
+    titulo: 'Búsqueda Binaria',
     color: '#00C2A8',
   },
   {
     id: 'hash-externa',
-    titulo: 'Búsquedas Hash',
+    titulo: 'Transformación de Claves',
     color: '#141A47',
   },
   {

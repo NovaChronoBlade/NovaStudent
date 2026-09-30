@@ -54,6 +54,7 @@ const BarraDO: React.FC<{
       const [etapa, setEtapa] = useState<'config' | 'operaciones'>('config')
 
       const [estado, setEstado] = useState<EstadoDinamica | null>(null)
+      const [estadoVisual, setEstadoVisual] = useState<EstadoDinamica | null>(null)
 
       const [clave, setClave] = useState('')
       const [mensaje, setMensaje] = useState<Mensaje | null>(null)
@@ -89,6 +90,7 @@ const BarraDO: React.FC<{
               return 
             }
             setEstado(crearEstadoDinamica({ cubetas: c, cubetasOrig: c, registros: r, digitosClave: d, modo: m }))
+            setEstadoVisual(null)
             setColActiva(-1)
             setEtapa('operaciones')
             setMensaje({ texto: `Estructura dinámica inicializada con ${c} cubetas.`, tipo: 'success' })
@@ -96,7 +98,15 @@ const BarraDO: React.FC<{
           onAyuda={() => {}}
         />
 
-        <Snackbar open={!!mensaje} autoHideDuration={4000} onClose={closeSnack} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+        <Snackbar
+          open={!!mensaje}
+          autoHideDuration={4000}
+          onClose={(_, reason) => {
+            if (reason === 'clickaway') return
+            closeSnack()
+          }}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        >
           {mensaje ? <Alert severity={sev(mensaje.tipo)} onClose={closeSnack} variant="filled">{mensaje.texto}</Alert> : <div />}
         </Snackbar>
       </Box>
@@ -113,8 +123,12 @@ const BarraDO: React.FC<{
         if (!estado) return
         limpiarAnim()
         setEstado(limpiarDinamica(estado))
+        setEstadoVisual(null)
         setColActiva(-1)
-        setMensaje({ texto: 'Estructura reiniciada', tipo: 'success' })
+        setFramesBusqueda([])
+        setFramesEliminacion([])
+        setClave('')
+        setMensaje({ texto: 'Estructura y operaciones limpiadas correctamente', tipo: 'success' })
       }
 
       const insertar = (c?: string) => {
@@ -123,6 +137,7 @@ const BarraDO: React.FC<{
         limpiarAnim()
         const res = insertarDinamica(estado, claveAUsar.trim())
         setEstado(res.nuevoEstado)
+        setEstadoVisual(null)
         setMensaje(res.mensaje)
         if (res.mensaje.tipo === 'success' || res.mensaje.tipo === 'info' || res.mensaje.tipo === 'warning') {
           setClave('')
@@ -134,33 +149,64 @@ const BarraDO: React.FC<{
       const [framesEliminacion, setFramesEliminacion] = useState<AnimFrame[]>([])
 
       const buscar = (c?: string) => {
-        const claveAUsar = c !== undefined ? c : clave;
+        const claveAUsar = (c !== undefined ? c : clave).trim()
         if (!estado) return
-        const res = buscarDinamica(estado, claveAUsar.trim())
+        const res = buscarDinamica(estado, claveAUsar)
         
         const frames: AnimFrame[] = []
-        frames.push({ resaltados: { [`do-${res.col}`]: 'comparando' }, mensaje: { texto: `Calculando hashing para la columna ${res.col}`, tipo: 'info' } })
+        frames.push({
+          resaltados: { [`do-${res.col}`]: 'comparando' },
+          mensaje: { texto: `Paso 1: Calculando dispersión dinámica para "${claveAUsar}" → Columna ${res.col + 1}`, tipo: 'info' },
+          estadoSnapshot: estado,
+        })
         if (res.encontrado) {
-           frames.push({ resaltados: { [`do-${res.col}`]: 'encontrado' }, mensaje: res.mensaje })
+           frames.push({
+             resaltados: { [`do-${res.col}`]: 'encontrado' },
+             mensaje: { texto: `✓ Clave "${claveAUsar}" encontrada en columna ${res.col + 1}`, tipo: 'success' },
+             estadoSnapshot: estado,
+           })
         } else {
-           frames.push({ resaltados: {}, mensaje: res.mensaje })
+           frames.push({
+             resaltados: {},
+             mensaje: { texto: `✕ Clave "${claveAUsar}" no encontrada en la estructura dinámica`, tipo: 'danger' },
+             estadoSnapshot: estado,
+           })
         }
         setFramesBusqueda(frames)
         setColActiva(res.col)
       }
 
       const eliminar = (c?: string) => {
-        const claveAUsar = c !== undefined ? c : clave;
+        const claveAUsar = (c !== undefined ? c : clave).trim()
         if (!estado) return
-        const res = buscarDinamica(estado, claveAUsar.trim())
+        const res = buscarDinamica(estado, claveAUsar)
         const frames: AnimFrame[] = []
+        const estadoConClave = estado
         if (!res.encontrado) {
-          frames.push({ resaltados: {}, mensaje: res.mensaje })
+          frames.push({
+            resaltados: {},
+            mensaje: { texto: `✕ Clave "${claveAUsar}" no encontrada. No se puede eliminar.`, tipo: 'danger' },
+            estadoSnapshot: estadoConClave,
+          })
+          setMensaje({ texto: `Clave "${claveAUsar}" no encontrada`, tipo: 'danger' })
         } else {
-          frames.push({ resaltados: { [`do-${res.col}`]: 'eliminando' }, mensaje: { texto: `Clave a eliminar encontrada en columna ${res.col}`, tipo: 'warning' } })
-          frames.push({ resaltados: {}, mensaje: { texto: `Clave eliminada`, tipo: 'success' } })
+          frames.push({
+            resaltados: { [`do-${res.col}`]: 'comparando' },
+            mensaje: { texto: `Paso 1: Localizando columna ${res.col + 1} para clave "${claveAUsar}"...`, tipo: 'info' },
+            estadoSnapshot: estadoConClave,
+          })
+          frames.push({
+            resaltados: { [`do-${res.col}`]: 'eliminando' },
+            mensaje: { texto: `Clave "${claveAUsar}" localizada en columna ${res.col + 1}. Marcando para eliminar...`, tipo: 'warning' },
+            estadoSnapshot: estadoConClave,
+          })
           
-          const remRes = eliminarDinamica(estado, claveAUsar.trim())
+          const remRes = eliminarDinamica(estado, claveAUsar)
+          frames.push({
+            resaltados: {},
+            mensaje: { texto: `✓ Clave "${claveAUsar}" eliminada correctamente`, tipo: 'success' },
+            estadoSnapshot: remRes.nuevoEstado,
+          })
           setEstado(remRes.nuevoEstado)
         }
         setFramesEliminacion(frames)
@@ -208,7 +254,7 @@ const BarraDO: React.FC<{
               <CardContent>
                 <Typography variant="h6" color="primary.main" sx={{ mb: 2 }}>Búsqueda Dinámica — Estructura Visual</Typography>
                 {estado ? (
-                  <MatrizCubetasGrid estado={estado} colActiva={colActiva} />
+                  <MatrizCubetasGrid estado={estadoVisual || estado} colActiva={colActiva} />
                 ) : (
                   <Typography>Estructura no inicializada</Typography>
                 )}
@@ -249,13 +295,19 @@ const BarraDO: React.FC<{
                   framesEliminacion={framesEliminacion}
                   onFrameChange={(frame) => {
                     if (frame) {
-                      setMensaje(frame.mensaje || null)
+                      if (frame.estadoSnapshot) {
+                        setEstadoVisual(frame.estadoSnapshot)
+                      }
                       setColActiva(parseInt(Object.keys(frame.resaltados)[0]?.replace('do-', '') || '-1', 10))
                     } else {
+                      setEstadoVisual(null)
                       setColActiva(-1)
                     }
                   }}
-                  onLimpiarAnimacion={() => setColActiva(-1)}
+                  onLimpiarAnimacion={() => {
+                    setEstadoVisual(null)
+                    setColActiva(-1)
+                  }}
                 />
               </CardContent>
             </Card>
@@ -282,7 +334,15 @@ const BarraDO: React.FC<{
         </Box>
       </Container>
       
-      <Snackbar open={!!mensaje} autoHideDuration={4000} onClose={closeSnack} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+      <Snackbar
+        open={!!mensaje}
+        autoHideDuration={4000}
+        onClose={(_, reason) => {
+          if (reason === 'clickaway') return
+          closeSnack()
+        }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
         {mensaje ? <Alert severity={sev(mensaje.tipo)} onClose={closeSnack} variant="filled">{mensaje.texto}</Alert> : <div />}
       </Snackbar>
     </Box>

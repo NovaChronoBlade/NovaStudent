@@ -5,7 +5,6 @@ import {
   Card,
   CardContent,
   Container,
-  Divider,
   IconButton,
   Snackbar,
   Stack,
@@ -43,37 +42,6 @@ const TITULOS: Record<TipoExterno, string> = {
   'arboles-b': 'Árboles B y B+',
 }
 
-const COMPLEJIDAD: Record<TipoExterno, { mejor: string; promedio: string; peor: string; espacio: string; nota: string }> = {
-  'secuencial-externa': {
-    mejor: 'O(1) bloques',
-    promedio: 'O(N/B) bloques',
-    peor: 'O(N/B) bloques',
-    espacio: 'O(1) bloque RAM',
-    nota: 'Lee secuencialmente cada bloque desde el disco hasta encontrar la clave.',
-  },
-  'binaria-indexada': {
-    mejor: 'O(1) bloques',
-    promedio: 'O(log(N/B)) bloques',
-    peor: 'O(log(N/B)) bloques',
-    espacio: 'O(1) bloque RAM',
-    nota: 'Requiere que los bloques estén ordenados. Salta a la mitad del espacio de bloques iterativamente.',
-  },
-  'hashing-externo': {
-    mejor: 'O(1) bloque',
-    promedio: 'O(1) a O(2) bloques',
-    peor: 'O(k) bloques (colisiones)',
-    espacio: 'O(1) bloque RAM',
-    nota: 'Mapea claves a cubetas de disco. Altamente eficiente si la función hash distribuye bien.',
-  },
-  'arboles-b': {
-    mejor: 'O(1) bloque',
-    promedio: 'O(log_B(N)) bloques',
-    peor: 'O(log_B(N)) bloques',
-    espacio: 'O(1) bloque RAM',
-    nota: 'Minimiza la altura del árbol maximizando las ramificaciones por bloque.',
-  },
-}
-
 export const ExternalBlockSearchView: React.FC<Props> = ({ tipo, onVolver }) => {
   const [etapa, setEtapa] = useState<'config' | 'estructura' | 'operaciones'>('config')
   const [config, setConfig] = useState<{ n: number; b: number; longitud: number } | null>(null)
@@ -87,7 +55,6 @@ export const ExternalBlockSearchView: React.FC<Props> = ({ tipo, onVolver }) => 
   const showSnack  = (msg: string, sev: AlertColor = 'error') => setSnackbar({ open: true, msg, sev })
 
   const titulo = TITULOS[tipo]
-  const comp = COMPLEJIDAD[tipo]
 
   const totalRegistros = useMemo(() => bloques.reduce((s, b) => s + b.valores.length, 0), [bloques])
   const totalBloques   = bloques.length
@@ -221,31 +188,6 @@ export const ExternalBlockSearchView: React.FC<Props> = ({ tipo, onVolver }) => 
                 }}
               />
             </Box>
-          </Box>
-
-          <Box>
-            <Card sx={{ position: 'sticky', top: 16 }}>
-              <CardContent>
-                <Typography variant="h6" color="primary.main" sx={{ mb: 2 }}>Complejidad (I/O)</Typography>
-                <Stack sx={{ gap: 1.5 }}>
-                  {[
-                    { label: 'Mejor caso',     valor: comp.mejor    },
-                    { label: 'Caso promedio',   valor: comp.promedio },
-                    { label: 'Peor caso',       valor: comp.peor     },
-                    { label: 'Espacio aux.',    valor: comp.espacio  },
-                  ].map(({ label, valor }) => (
-                    <Box key={label} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Typography variant="body2" color="text.secondary">{label}</Typography>
-                      <Typography variant="body1" sx={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'secondary.main' }}>
-                        {valor}
-                      </Typography>
-                    </Box>
-                  ))}
-                </Stack>
-                <Divider sx={{ my: 2 }} />
-                <Typography variant="caption" color="text.secondary">{comp.nota}</Typography>
-              </CardContent>
-            </Card>
           </Box>
         </Box>
       </Container>

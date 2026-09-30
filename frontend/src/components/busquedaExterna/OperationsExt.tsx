@@ -6,6 +6,7 @@ import {
   Tab,
   Tabs,
   TextField,
+  Typography,
 } from '@mui/material'
 import SearchIcon from '@mui/icons-material/Search'
 import DeleteIcon from '@mui/icons-material/Delete'
@@ -21,6 +22,8 @@ export interface AnimFrame {
   resaltados: Record<string | number, string>
   mensaje?: { texto: string; tipo: 'success' | 'warning' | 'danger' | 'info' }
   fase?: string
+  arregloSnapshot?: (string | null)[]
+  estadoSnapshot?: any
 }
 
 export interface OperationsExtProps {
@@ -60,6 +63,9 @@ export const OperationsExt: React.FC<OperationsExtProps> = ({
   const searchForm = useForm<OperationFormData>({ resolver: zodResolver(opSchema) })
   const deleteForm = useForm<OperationFormData>({ resolver: zodResolver(opSchema) })
 
+  const onFrameChangeRef = React.useRef(onFrameChange)
+  onFrameChangeRef.current = onFrameChange
+
   const handleBuscar = (data: OperationFormData) => {
     onLimpiarAnimacion?.()
     simBusqueda.reiniciar()
@@ -81,15 +87,44 @@ export const OperationsExt: React.FC<OperationsExtProps> = ({
     onLimpiarAnimacion?.()
   }
 
+  const handleLimpiarTodo = () => {
+    simBusqueda.reiniciar()
+    simEliminacion.reiniciar()
+    searchForm.reset()
+    deleteForm.reset()
+    onLimpiarAnimacion?.()
+    onFrameChangeRef.current?.(null)
+    onLimpiarTodo?.()
+  }
+
+  // Notificar cambios de frame de simulación sin recrear bucles infinitos
   React.useEffect(() => {
     if (tabOp === 'buscar' && framesBusqueda.length > 0) {
-      onFrameChange?.(framesBusqueda[simBusqueda.indice])
+      const frame = framesBusqueda[simBusqueda.indice]
+      if (frame) onFrameChangeRef.current?.(frame)
     } else if (tabOp === 'eliminar' && framesEliminacion.length > 0) {
-      onFrameChange?.(framesEliminacion[simEliminacion.indice])
+      const frame = framesEliminacion[simEliminacion.indice]
+      if (frame) onFrameChangeRef.current?.(frame)
     } else {
-      onFrameChange?.(null)
+      onFrameChangeRef.current?.(null)
     }
-  }, [tabOp, framesBusqueda, simBusqueda.indice, framesEliminacion, simEliminacion.indice, onFrameChange])
+  }, [tabOp, framesBusqueda, simBusqueda.indice, framesEliminacion, simEliminacion.indice])
+
+  // Si se vacían los frames desde afuera (ej. limpiar), reiniciar simulaciones
+  React.useEffect(() => {
+    if (framesBusqueda.length === 0) {
+      simBusqueda.reiniciar()
+    }
+  }, [framesBusqueda.length])
+
+  React.useEffect(() => {
+    if (framesEliminacion.length === 0) {
+      simEliminacion.reiniciar()
+    }
+  }, [framesEliminacion.length])
+
+  const currentFrameBusqueda = framesBusqueda.length > 0 ? framesBusqueda[simBusqueda.indice] : null
+  const currentFrameEliminacion = framesEliminacion.length > 0 ? framesEliminacion[simEliminacion.indice] : null
 
   return (
     <Box>
@@ -134,7 +169,28 @@ export const OperationsExt: React.FC<OperationsExtProps> = ({
           </Box>
           
           {framesBusqueda.length > 0 && (
-            <Box>
+            <Box sx={{ mt: 1 }}>
+              {currentFrameBusqueda?.mensaje && (
+                <Box
+                  sx={{
+                    p: 1.25,
+                    mb: 1.5,
+                    borderRadius: 1.5,
+                    bgcolor: 'action.hover',
+                    borderLeft: '4px solid',
+                    borderColor:
+                      currentFrameBusqueda.mensaje.tipo === 'success' ? 'success.main' :
+                      currentFrameBusqueda.mensaje.tipo === 'danger' ? 'error.main' :
+                      currentFrameBusqueda.mensaje.tipo === 'warning' ? 'warning.main' : 'primary.main',
+                    display: 'flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Typography variant="body2" sx={{ fontWeight: 500, fontSize: 13 }}>
+                    {currentFrameBusqueda.mensaje.texto}
+                  </Typography>
+                </Box>
+              )}
               <SimulationControls
                 indice={simBusqueda.indice}
                 maxPasos={framesBusqueda.length}
@@ -143,7 +199,7 @@ export const OperationsExt: React.FC<OperationsExtProps> = ({
                 onSetIndice={simBusqueda.setIndice}
                 onSetReproduciendo={simBusqueda.setReproduciendo}
                 onSetVelocidad={simBusqueda.setVelocidad}
-                initialMinimized={false}
+                initialMinimized={true}
               />
             </Box>
           )}
@@ -181,7 +237,7 @@ export const OperationsExt: React.FC<OperationsExtProps> = ({
                   variant="outlined"
                   color="inherit"
                   startIcon={<DeleteIcon />}
-                  onClick={onLimpiarTodo}
+                  onClick={handleLimpiarTodo}
                   sx={{ textTransform: 'none', fontWeight: 500, ml: { sm: 'auto' } }}
                 >
                   Limpiar todo
@@ -191,7 +247,28 @@ export const OperationsExt: React.FC<OperationsExtProps> = ({
           </Box>
           
           {framesEliminacion.length > 0 && (
-            <Box>
+            <Box sx={{ mt: 1 }}>
+              {currentFrameEliminacion?.mensaje && (
+                <Box
+                  sx={{
+                    p: 1.25,
+                    mb: 1.5,
+                    borderRadius: 1.5,
+                    bgcolor: 'action.hover',
+                    borderLeft: '4px solid',
+                    borderColor:
+                      currentFrameEliminacion.mensaje.tipo === 'success' ? 'success.main' :
+                      currentFrameEliminacion.mensaje.tipo === 'danger' ? 'error.main' :
+                      currentFrameEliminacion.mensaje.tipo === 'warning' ? 'warning.main' : 'primary.main',
+                    display: 'flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Typography variant="body2" sx={{ fontWeight: 500, fontSize: 13 }}>
+                    {currentFrameEliminacion.mensaje.texto}
+                  </Typography>
+                </Box>
+              )}
               <SimulationControls
                 indice={simEliminacion.indice}
                 maxPasos={framesEliminacion.length}
@@ -200,7 +277,7 @@ export const OperationsExt: React.FC<OperationsExtProps> = ({
                 onSetIndice={simEliminacion.setIndice}
                 onSetReproduciendo={simEliminacion.setReproduciendo}
                 onSetVelocidad={simEliminacion.setVelocidad}
-                initialMinimized={false}
+                initialMinimized={true}
               />
             </Box>
           )}

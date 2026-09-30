@@ -130,9 +130,9 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => 
     huffman: 'Árbol de Huffman',
     arbol_digital: 'Árbol Digital',
     arbol_residuo: 'Árbol por Residuos',
-    'secuencial-externa': 'Búsqueda Secuencial Externa',
-    'binaria-indexada': 'Búsqueda Binaria Externa',
-    'hashing-externo': 'Búsqueda Hash Externa',
+    'secuencial-externa': 'Búsqueda lineal',
+    'binaria-indexada': 'Búsqueda Binaria',
+    'hashing-externo': 'Transformación de Claves',
     'dinamica': 'Búsqueda Dinámica',
     'arboles-b': 'Árboles B y B+',
   }
@@ -260,7 +260,7 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => 
                           <MenuItem value="cuadrado">Función Cuadrado (Centro al Cuadrado / Mid-Square)</MenuItem>
                           <MenuItem value="plegamiento">Plegamiento (Folding: suma de bloques)</MenuItem>
                           <MenuItem value="truncamiento">Truncamiento (Truncation: selección de dígitos)</MenuItem>
-                          {isHashExterno && <MenuItem value="conversionBase">Conversión de Base</MenuItem>}
+                          {/* {isHashExterno && <MenuItem value="conversionBase">onversión de Base</MenuItem>} */}
                         </Select>
                         <FormHelperText>
                           {errors.funcionHash?.message || 'Método matemático para generar la dirección base.'}

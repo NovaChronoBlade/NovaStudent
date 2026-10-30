@@ -10,7 +10,7 @@
  * Mantiene sincronizado el modelo puro `Grafo` hacia afuera vía `onChange`,
  * de modo que cualquier teoría de grafos pueda leerlo por debajo.
  */
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -20,10 +20,14 @@ import {
   Handle,
   Position,
   useReactFlow,
+  useNodesState,
+  useEdgesState,
+  applyNodeChanges,
   type Node,
   type Edge,
   type Connection,
   type NodeProps,
+  type NodeChange,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { Box, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
@@ -103,7 +107,8 @@ function EditorInterno({ grafo, onChange, onError, posiciones, onPosiciones, hei
   const [menu, setMenu] = useState<MenuState>(null)
   const [modoEdicion, setModoEdicion] = useState(true)
 
-  const nodes: Node[] = useMemo(
+  // Nodos calculados a partir del modelo + posiciones persistidas.
+  const nodosCalculados: Node[] = useMemo(
     () =>
       grafo.vertices.map((v, i) => ({
         id: v,
@@ -114,7 +119,7 @@ function EditorInterno({ grafo, onChange, onError, posiciones, onPosiciones, hei
     [grafo.vertices, posiciones],
   )
 
-  const edges: Edge[] = useMemo(() => {
+  const edgesCalculados: Edge[] = useMemo(() => {
     const visibles = grafo.aristas.filter(
       (a) => grafo.vertices.includes(a.inicio) && grafo.vertices.includes(a.fin),
     )
@@ -138,6 +143,28 @@ function EditorInterno({ grafo, onChange, onError, posiciones, onPosiciones, hei
       }
     })
   }, [grafo.aristas, grafo.vertices])
+
+  // Estado controlado por React Flow: permite arrastrar los nodos con fluidez
+  // (sin "teletransporte"). Se re-sincroniza cuando cambia el modelo.
+  const [nodes, setNodes] = useNodesState(nodosCalculados)
+  const [edges, setEdges] = useEdgesState(edgesCalculados)
+
+  // Firma de la topología: solo re-sincronizamos los nodos cuando cambia el
+  // conjunto de vértices (no en cada arrastre, para no pisar el movimiento).
+  const firmaVertices = useMemo(() => grafo.vertices.join('|'), [grafo.vertices])
+  useEffect(() => {
+    setNodes(nodosCalculados)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firmaVertices])
+  useEffect(() => {
+    setEdges(edgesCalculados)
+  }, [edgesCalculados, setEdges])
+
+  // Arrastre nativo de React Flow (actualiza posición en tiempo real).
+  const onNodesChange = useCallback(
+    (changes: NodeChange[]) => setNodes((nds) => applyNodeChanges(changes, nds)),
+    [setNodes],
+  )
 
   // --- Crear vértice al hacer clic en zona vacía (solo en modo edición) ---
   const onPaneClick = useCallback(
@@ -291,6 +318,7 @@ function EditorInterno({ grafo, onChange, onError, posiciones, onPosiciones, hei
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         nodesConnectable={modoEdicion}
+        onNodesChange={onNodesChange}
         onConnect={onConnect}
         onPaneClick={onPaneClick}
         onNodeDragStop={onNodeDragStop}

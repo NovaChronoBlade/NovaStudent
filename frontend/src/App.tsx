@@ -19,7 +19,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import { lightTheme, darkTheme } from './theme/theme'
 import { Dashboard } from './pages/Dashboard'
 import { SearchModule } from './pages/SearchModule'
-import { GraphDemo } from './GraphDemo'
+import { GraphModule } from './pages/grafos/GraphModule'
 // import { HuffmanPage } from './huffman/HuffmanPage'
 
 type ModuloActivo = 'dashboard' | 'busqueda' | 'grafos' | 'huffman'
@@ -150,19 +150,7 @@ function App() {
             <SearchModule onVolverAlInicio={() => setModuloActivo('dashboard')} />
           )}
 
-          {moduloActivo === 'grafos' && (
-            <Container maxWidth="lg">
-              <Box sx={{ mb: 4 }}>
-                <Typography variant="h4" sx={{ fontFamily: 'var(--font-title)', color: 'primary.main', mb: 1 }}>
-                  Módulo de Grafos
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Simulación interactiva utilizando React Flow y dagre para la visualización del algoritmo de Kruskal.
-                </Typography>
-              </Box>
-              <GraphDemo />
-            </Container>
-          )}
+          {moduloActivo === 'grafos' && <GraphModule onVolverAlInicio={() => setModuloActivo('dashboard')} />}
 
           {/* {moduloActivo === 'huffman' && (
             <HuffmanPage onVolver={() => setModuloActivo('dashboard')} />

@@ -59,6 +59,8 @@ const BarraDO: React.FC<{
       const [clave, setClave] = useState('')
       const [mensaje, setMensaje] = useState<Mensaje | null>(null)
       const [colActiva, setColActiva] = useState<number>(-1)
+      const [framesBusqueda, setFramesBusqueda] = useState<AnimFrame[]>([])
+      const [framesEliminacion, setFramesEliminacion] = useState<AnimFrame[]>([])
       const animRef = useRef<ReturnType<typeof setTimeout>[]>([])
 
       const closeSnack = () => setMensaje(null)
@@ -144,9 +146,6 @@ const BarraDO: React.FC<{
           setColActiva(res.col)
         }
       }
-
-      const [framesBusqueda, setFramesBusqueda] = useState<AnimFrame[]>([])
-      const [framesEliminacion, setFramesEliminacion] = useState<AnimFrame[]>([])
 
       const buscar = (c?: string) => {
         const claveAUsar = (c !== undefined ? c : clave).trim()

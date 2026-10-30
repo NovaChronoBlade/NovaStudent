@@ -18,6 +18,7 @@ import { HashingView } from './HashingView'
 import { HuffmanView } from './HuffmanView'
 import { DigitalTreesView } from './DigitalTreesView'
 import { ExternalSearchMainView } from './ExternalSearchMainView'
+import { IndexSearchMainView } from './busquedasIndices/IndexSearchMainView'
 import { TabSecuencial } from './busquedasExternas/TabSecuencial'
 import { TabBinaria } from './busquedasExternas/TabBinaria'
 import { TabHashExterna } from './busquedasExternas/TabHashExterna'
@@ -68,7 +69,12 @@ export const SearchModule: React.FC<SearchModuleProps> = ({ onVolverAlInicio }) 
     )
   }
 
-  // 3. Búsquedas Internas: Selector de Técnicas
+  // 3. Búsquedas por Índices
+  if (categoriaActiva === 'indices') {
+    return <IndexSearchMainView onVolver={() => setCategoriaActiva(null)} />
+  }
+
+  // 4. Búsquedas Internas: Selector de Técnicas
   if (temaActivo === null) {
     return (
       <>

@@ -94,7 +94,7 @@ export const ConfigForm: React.FC<ConfigFormProps> = ({ tipo, onConfirmar }) => 
       b: isExterna ? deriveBFromN(8) : undefined,
       funcionHash: (esHash ? 'mod' : isHashExterno ? 'modulo' : undefined) as any,
       resolutor: (esHash ? 'anidados' : isHashExterno ? 'overflow' : undefined) as any,
-      modoDinamica: isDinamica ? 'DO' : undefined,
+      modoDinamica: isDinamica ? 'total' : undefined,
       baseConversion: isHashExterno ? 7 : undefined,
     },
   })

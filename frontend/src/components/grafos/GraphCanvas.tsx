@@ -1,93 +1,22 @@
 /**
- * GraphCanvas — visualización reutilizable de un `Grafo` usando React Flow + dagre.
+ * GraphCanvas — visualización reutilizable de un `Grafo` de solo lectura usando Cytoscape.js.
  *
- * Recibe el modelo puro (`Grafo`) y lo pinta con auto-layout (dagre). Al cambiar
- * la topología (p. ej. tras aplicar una operación) se reorganiza y se reencuadra
- * automáticamente, sin necesidad de mover el grafo a mano.
+ * Mantiene la misma interfaz de props para compatibilidad con OperacionesView y MatricesView.
+ * Cytoscape maneja nativamente las aristas paralelas, los bucles y las flechas dirigidas.
  */
-import { useEffect, useMemo } from 'react'
-import {
-  ReactFlow,
-  ReactFlowProvider,
-  Background,
-  Controls,
-  Handle,
-  Position,
-  useReactFlow,
-  useNodesState,
-  useEdgesState,
-  type Node,
-  type Edge,
-  type NodeProps,
-} from '@xyflow/react'
-import '@xyflow/react/dist/style.css'
-import dagre from '@dagrejs/dagre'
+import { useEffect, useMemo, useRef } from 'react'
+import cytoscape, { type Core } from 'cytoscape'
 import { Box, Typography } from '@mui/material'
-import { GraphEdge } from './GraphEdge'
-import { calcularParallelIndices } from './parallelLayout'
-import { type Grafo } from '../../algorithms/grafosOperaciones'
-
-// Paleta coherente con GraphDemo / docs 05-diseño-ui
-const NAVY = '#1E2761'
-const ICE = '#8497B0'
-const MUTED = '#9AA3B2'
-
-// Nodo circular de tamaño fijo (evita el estiramiento del nodo por defecto).
-function VerticeNode({ data }: NodeProps) {
-  const label = (data as { label: string }).label
-  return (
-    <Box
-      sx={{
-        width: 46,
-        height: 46,
-        borderRadius: '50%',
-        bgcolor: NAVY,
-        color: '#fff',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontWeight: 700,
-        fontSize: 12,
-        boxShadow: '0 3px 8px rgba(26,26,46,0.25)',
-        border: '2px solid #fff',
-        userSelect: 'none',
-        px: 0.5,
-        overflow: 'hidden',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      <Handle type="target" position={Position.Top} style={{ opacity: 0 }} />
-      {label}
-      <Handle type="source" position={Position.Bottom} style={{ opacity: 0 }} />
-    </Box>
-  )
-}
-
-const nodeTypes = { vertice: VerticeNode }
-const edgeTypes = { grafo: GraphEdge }
+import { CANVAS_BG, cytoStylesheet, layoutAuto } from './cytoStyle'
+import type { Grafo } from '../../algorithms/grafosOperaciones'
 
 // Colores para las conexiones generadas por la operación "suma".
 const PALETA_SUMA = [
-  '#1F4E79', '#8E24AA', '#0B8043', '#C62828', '#EF6C00',
+  '#8E24AA', '#1F4E79', '#0B8043', '#C62828', '#EF6C00',
   '#1565C0', '#6A1B9A', '#2E7D32', '#AD1457', '#283593',
 ]
 
-function calcularLayout(nodos: Node[], aristas: Edge[]): Node[] {
-  const g = new dagre.graphlib.Graph()
-  g.setGraph({ rankdir: 'TB', nodesep: 50, ranksep: 70 })
-  g.setDefaultEdgeLabel(() => ({}))
-
-  nodos.forEach((n) => g.setNode(n.id, { width: 56, height: 48 }))
-  aristas.forEach((e) => g.setEdge(e.source, e.target))
-  dagre.layout(g)
-
-  return nodos.map((n) => {
-    const { x, y } = g.node(n.id)
-    return { ...n, position: { x: x - 28, y: y - 24 } }
-  })
-}
-
-interface GraphCanvasProps {
+export interface GraphCanvasProps {
   grafo: Grafo
   /** Colorea las conexiones añadidas por la operación "suma". */
   colorearSuma?: boolean
@@ -98,88 +27,153 @@ interface GraphCanvasProps {
   height?: number
 }
 
-function GraphCanvasInner({ grafo, colorearSuma = false, dirigido = false, height = 320 }: GraphCanvasProps) {
-  const { fitView } = useReactFlow()
+interface GraphCanvasViewerProps {
+  grafo: Grafo
+  colorearSuma: boolean
+  dirigido: boolean
+  height: number
+}
+
+function GraphCanvasViewer({
+  grafo,
+  colorearSuma,
+  dirigido,
+  height,
+}: GraphCanvasViewerProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const cyRef = useRef<Core | null>(null)
 
   // Firma estable que cambia solo cuando cambia la topología del grafo.
   const firma = useMemo(
     () =>
       JSON.stringify({
         v: grafo.vertices,
-        a: grafo.aristas.map((e) => [e.nombre, e.inicio, e.fin]),
+        a: grafo.aristas.map((e) => [e.nombre, e.inicio, e.fin, e.esConexionSuma, e.grupoSuma]),
       }),
     [grafo],
   )
 
-  const { nodosLayout, edgesCalc } = useMemo(() => {
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    const cy = cytoscape({
+      container,
+      style: cytoStylesheet(dirigido),
+      minZoom: 0.2,
+      maxZoom: 3,
+      wheelSensitivity: 0.2,
+      boxSelectionEnabled: false,
+      autounselectify: true,
+    })
+    cyRef.current = cy
+
+    // Paleta local indexada por grupoSuma
     const coloresSuma = new Map<string, string>()
-    const colorSuma = (grupo: string) => {
+    const getColorSuma = (grupo: string) => {
       if (!coloresSuma.has(grupo)) {
         coloresSuma.set(grupo, PALETA_SUMA[coloresSuma.size % PALETA_SUMA.length])
       }
       return coloresSuma.get(grupo)!
     }
 
-    const visibles = grafo.aristas.filter(
-      (a) => grafo.vertices.includes(a.inicio) && grafo.vertices.includes(a.fin),
+    // Filtrar vértices únicos para evitar duplicados en Cytoscape
+    const verticesUnicos: string[] = []
+    const verticesSet = new Set<string>()
+    for (const v of grafo.vertices) {
+      if (!verticesSet.has(v)) {
+        verticesSet.add(v)
+        verticesUnicos.push(v)
+      }
+    }
+
+    // Filtrar aristas cuyos inicio y fin existan en los vértices
+    const aristasVisibles = grafo.aristas.filter(
+      (a) => verticesSet.has(a.inicio) && verticesSet.has(a.fin),
     )
-    const parIdx = calcularParallelIndices(visibles, dirigido)
-    const edges: Edge[] = visibles.map((a, i) => {
-      const color = colorearSuma && a.esConexionSuma ? colorSuma(a.grupoSuma || 's') : ICE
-      return {
-        id: `${a.nombre}-${i}`,
-        source: a.inicio,
-        target: a.fin,
-        type: 'grafo',
-        label: a.nombre,
-        data: {
-          nombre: a.nombre,
-          color,
-          directed: dirigido,
-          parallelIndex: parIdx[i],
-        },
+
+    cy.batch(() => {
+      verticesUnicos.forEach((v) => {
+        cy.add({
+          group: 'nodes',
+          data: { id: v, label: v },
+        })
+      })
+
+      aristasVisibles.forEach((a, i) => {
+        const edgeId = `e_${i}_${a.inicio}_${a.fin}`
+        const esSuma = Boolean(colorearSuma && a.esConexionSuma)
+
+        cy.add({
+          group: 'edges',
+          data: {
+            id: edgeId,
+            source: a.inicio,
+            target: a.fin,
+            label: a.nombre,
+            loop: a.inicio === a.fin,
+          },
+          classes: esSuma ? 'suma' : undefined,
+        })
+
+        if (esSuma && a.grupoSuma) {
+          const color = getColorSuma(a.grupoSuma)
+          cy.getElementById(edgeId).style({
+            'line-color': color,
+            'target-arrow-color': color,
+          })
+        }
+      })
+    })
+
+    const layout = cy.layout({
+      ...layoutAuto,
+      directed: dirigido,
+    })
+    layout.run()
+    cy.fit(undefined, 30)
+
+    const rafId = window.requestAnimationFrame(() => {
+      if (!cy.destroyed()) {
+        cy.resize()
+        cy.fit(undefined, 30)
       }
     })
 
-    const nodes: Node[] = grafo.vertices.map((v) => ({
-      id: v,
-      type: 'vertice',
-      data: { label: v },
-      position: { x: 0, y: 0 },
-      width: 46,
-      height: 46,
-    }))
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => {
+        if (!cy.destroyed()) {
+          cy.resize()
+          cy.fit(undefined, 30)
+        }
+      })
+      ro.observe(container)
+    }
 
-    return { nodosLayout: calcularLayout(nodes, edges), edgesCalc: edges }
+    return () => {
+      window.cancelAnimationFrame(rafId)
+      ro?.disconnect()
+      cy.destroy()
+      cyRef.current = null
+    }
+    // `firma` serializa vertices y aristas para detectar cambios reales de topología
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firma, colorearSuma, dirigido])
-
-  const [nodos, setNodos, onNodesChange] = useNodesState(nodosLayout)
-  const [edges, setEdges] = useEdgesState(edgesCalc)
-
-  // Al cambiar la topología: nuevo layout + reencuadre automático.
-  useEffect(() => {
-    setNodos(nodosLayout)
-    setEdges(edgesCalc)
-    window.requestAnimationFrame(() => fitView({ padding: 0.25, duration: 300 }))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firma, colorearSuma, dirigido])
+  }, [firma, dirigido, colorearSuma])
 
   return (
-    <Box sx={{ height, bgcolor: '#20263B', borderRadius: 2, overflow: 'hidden', border: '1px solid', borderColor: 'divider' }}>
-      <ReactFlow
-        nodes={nodos}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        onNodesChange={onNodesChange}
-        fitView
-        fitViewOptions={{ padding: 0.25 }}
-        proOptions={{ hideAttribution: true }}
-      >
-        <Background color={MUTED} gap={20} />
-        <Controls showInteractive={false} />
-      </ReactFlow>
+    <Box
+      sx={{
+        height,
+        bgcolor: CANVAS_BG,
+        borderRadius: 2,
+        overflow: 'hidden',
+        border: '1px solid',
+        borderColor: 'divider',
+        position: 'relative',
+      }}
+    >
+      <Box ref={containerRef} sx={{ width: '100%', height: '100%' }} />
     </Box>
   )
 }
@@ -191,12 +185,6 @@ export function GraphCanvas({
   vacioLabel = 'Sin vértices para visualizar',
   height = 320,
 }: GraphCanvasProps) {
-  // Clave que fuerza remount al cambiar la topología, garantizando layout limpio + fit.
-  const key = useMemo(
-    () => JSON.stringify({ v: grafo.vertices, a: grafo.aristas.map((e) => [e.nombre, e.inicio, e.fin]) }),
-    [grafo],
-  )
-
   if (!grafo.vertices.length) {
     return (
       <Box
@@ -219,8 +207,13 @@ export function GraphCanvas({
   }
 
   return (
-    <ReactFlowProvider>
-      <GraphCanvasInner key={key} grafo={grafo} colorearSuma={colorearSuma} dirigido={dirigido} height={height} />
-    </ReactFlowProvider>
+    <GraphCanvasViewer
+      grafo={grafo}
+      colorearSuma={colorearSuma}
+      dirigido={dirigido}
+      height={height}
+    />
   )
 }
+
+export default GraphCanvas

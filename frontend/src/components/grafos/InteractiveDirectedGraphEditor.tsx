@@ -1,58 +1,39 @@
 /**
  * InteractiveDirectedGraphEditor — edición MANUAL sobre el lienzo de un grafo
- * que puede ser DIRIGIDO y/o PONDERADO. Es la versión general del
- * InteractiveGraphEditor (que es no dirigido y sin peso), para reutilizarla en
- * los temas de Algoritmos y Matrices manteniendo el estándar de la app:
+ * dirigido/ponderado, ahora con Cytoscape.js (antes React Flow).
  *
- *   - Clic en zona vacía  -> crea un vértice (A, B, C…) en esa posición.
- *   - Arrastrar de un nodo a otro -> crea una arista (pregunta el peso si aplica).
- *   - Arrastrar un nodo -> lo reposiciona.
- *   - Clic derecho sobre nodo/arista -> menú (Renombrar / Editar peso / Eliminar).
+ * Motivo del cambio: Cytoscape dibuja las aristas paralelas, los pares opuestos
+ * (a→b y b→a), las flechas y las etiquetas de forma nativa y correcta; el render
+ * manual anterior causaba solapamientos y flechas invertidas.
  *
- * Trabaja sobre un modelo genérico y neutro (`EditorGrafo`) y notifica cambios
- * por `onChange`, para que cada vista lo adapte a su tipo propio (GrafoDir,
- * GrafoPeso, GrafoSimple…).
+ * Interacciones (estándar de la app):
+ *   - Clic en zona vacía       -> crea un vértice (autonombrado) en esa posición.
+ *   - Arrastrar de un nodo a otro -> crea una arista (pide peso si es ponderado).
+ *   - Arrastrar un nodo         -> lo reposiciona (se persiste en `posiciones`).
+ *   - Clic derecho sobre nodo/arista -> menú Renombrar / Editar peso / Eliminar.
+ *
+ * Las props y el modelo (`EditorGrafo`, `EditorArista`, `Posiciones`) se
+ * mantienen IDÉNTICOS a la versión anterior para no tocar los consumidores.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ReactFlow,
-  ReactFlowProvider,
-  Background,
-  Controls,
-  ControlButton,
-  ConnectionMode,
-  Handle,
-  Position,
-  useReactFlow,
-  useNodesState,
-  useEdgesState,
-  applyNodeChanges,
-  type Node,
-  type Edge,
-  type Connection,
-  type NodeProps,
-  type NodeChange,
-} from '@xyflow/react'
-import '@xyflow/react/dist/style.css'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import cytoscape, {
+  type Core,
+  type EdgeSingular,
+  type EventObject,
+  type NodeSingular,
+} from 'cytoscape'
 import { Box, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import EditIcon from '@mui/icons-material/Edit'
 import PanToolAltIcon from '@mui/icons-material/PanToolAlt'
-import { GraphEdge } from './GraphEdge'
-import { calcularParallelIndices } from './parallelLayout'
-
-const NAVY = '#1E2761'
-const ICE = '#8497B0'
-const MUTED = '#9AA3B2'
+import { cytoStylesheet, CANVAS_BG } from './cytoStyle'
 
 // ---------------------------------------------------------------------------
-// Modelo neutro del editor (independiente de los tipos de cada vista)
+// Modelo neutro (idéntico al anterior)
 // ---------------------------------------------------------------------------
 export interface EditorArista {
-  /** Identificador/etiqueta única de la arista. */
   id: string
   inicio: string
   fin: string
-  /** Peso opcional (solo si el editor es ponderado). */
   peso?: number
 }
 
@@ -63,76 +44,29 @@ export interface EditorGrafo {
 
 export type Posiciones = Record<string, { x: number; y: number }>
 
-// ---------------------------------------------------------------------------
-// Nodo circular con handles en todo el borde
-// ---------------------------------------------------------------------------
-function VerticeNode({ data }: NodeProps) {
-  const label = (data as { label: string }).label
-  return (
-    <Box
-      sx={{
-        width: 46,
-        height: 46,
-        borderRadius: '50%',
-        bgcolor: NAVY,
-        color: '#fff',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontWeight: 700,
-        fontSize: 13,
-        boxShadow: '0 3px 8px rgba(26,26,46,0.3)',
-        border: '2px solid #fff',
-        userSelect: 'none',
-      }}
-    >
-      <Handle
-        type="target"
-        position={Position.Top}
-        id="t"
-        style={{ opacity: 0, width: 46, height: 46, borderRadius: '50%', left: 0, top: 0, transform: 'none' }}
-      />
-      <Handle
-        type="source"
-        position={Position.Top}
-        id="s"
-        style={{ opacity: 0, width: 46, height: 46, borderRadius: '50%', left: 0, top: 0, transform: 'none', zIndex: 1 }}
-      />
-      {label}
-    </Box>
-  )
-}
-
-const nodeTypes = { vertice: VerticeNode }
-const edgeTypes = { grafo: GraphEdge }
-
-type MenuState =
-  | { tipo: 'nodo'; id: string; x: number; y: number }
-  | { tipo: 'arista'; id: string; x: number; y: number }
-  | null
-
 interface Props {
   grafo: EditorGrafo
   onChange: (g: EditorGrafo) => void
   onError: (texto: string) => void
   posiciones: Posiciones
   onPosiciones: (p: Posiciones) => void
-  /** Si el editor es dirigido, dibuja flechas. */
   dirigido?: boolean
-  /** Si es ponderado, pide/edita el peso de cada arista. */
   ponderado?: boolean
-  /** Genera el siguiente nombre de vértice disponible. */
   siguienteVertice: (vertices: string[]) => string
-  /** Genera el siguiente id/etiqueta de arista disponible. */
   siguienteArista: (aristas: EditorArista[]) => string
   height?: number
 }
+
+type MenuState =
+  | { tipo: 'nodo'; id: string; x: number; y: number }
+  | { tipo: 'arista'; id: string; x: number; y: number }
+  | null
 
 function claveUnd(a: string, b: string): string {
   return a < b ? `${a}::${b}` : `${b}::${a}`
 }
 
-function EditorInterno({
+export function InteractiveDirectedGraphEditor({
   grafo,
   onChange,
   onError,
@@ -144,57 +78,29 @@ function EditorInterno({
   siguienteArista,
   height = 380,
 }: Props) {
-  const { screenToFlowPosition } = useReactFlow()
-  const wrapperRef = useRef<HTMLDivElement>(null)
-  const connectStartRef = useRef<string | null>(null)
-  const [menu, setMenu] = useState<MenuState>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const cyRef = useRef<Core | null>(null)
   const [modoEdicion, setModoEdicion] = useState(true)
+  const [menu, setMenu] = useState<MenuState>(null)
 
-  const nodosCalculados: Node[] = useMemo(
-    () =>
-      grafo.vertices.map((v, i) => ({
-        id: v,
-        type: 'vertice',
-        position: posiciones[v] ?? { x: 80 + (i % 5) * 110, y: 60 + Math.floor(i / 5) * 100 },
-        data: { label: v },
-      })),
-    [grafo.vertices, posiciones],
-  )
+  // Refs con el estado más reciente para los handlers de Cytoscape (que se
+  // registran una sola vez y no deben capturar props "viejas"). Se sincronizan
+  // dentro de un efecto (no en el cuerpo del render).
+  const grafoRef = useRef(grafo)
+  const posRef = useRef(posiciones)
+  const modoRef = useRef(modoEdicion)
+  const dirigidoRef = useRef(dirigido)
+  const ponderadoRef = useRef(ponderado)
+  const dragSourceRef = useRef<string | null>(null)
+  const crearAristaRef = useRef<(u: string, v: string) => void>(() => {})
 
-  const edgesCalculados: Edge[] = useMemo(() => {
-    const visibles = grafo.aristas.filter((a) => grafo.vertices.includes(a.inicio) && grafo.vertices.includes(a.fin))
-    const parIdx = calcularParallelIndices(visibles, dirigido)
-    return visibles.map((a, i) => {
-      const etiqueta = ponderado && a.peso !== undefined ? `${a.id} (${a.peso})` : a.id
-      return {
-        id: `${a.id}-${i}`,
-        source: a.inicio,
-        target: a.fin,
-        sourceHandle: 's',
-        targetHandle: 't',
-        label: etiqueta,
-        type: 'grafo',
-        data: { parallelIndex: parIdx[i], directed: dirigido, color: ICE },
-      }
-    })
-  }, [grafo.aristas, grafo.vertices, dirigido, ponderado])
-
-  const [nodes, setNodes] = useNodesState(nodosCalculados)
-  const [edges, setEdges] = useEdgesState(edgesCalculados)
-
-  const firmaVertices = useMemo(() => grafo.vertices.join('|'), [grafo.vertices])
   useEffect(() => {
-    setNodes(nodosCalculados)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firmaVertices])
-  useEffect(() => {
-    setEdges(edgesCalculados)
-  }, [edgesCalculados, setEdges])
-
-  const onNodesChange = useCallback(
-    (changes: NodeChange[]) => setNodes((nds) => applyNodeChanges(changes, nds)),
-    [setNodes],
-  )
+    grafoRef.current = grafo
+    posRef.current = posiciones
+    modoRef.current = modoEdicion
+    dirigidoRef.current = dirigido
+    ponderadoRef.current = ponderado
+  })
 
   const pedirPeso = useCallback(
     (actual?: number): number | null => {
@@ -210,90 +116,162 @@ function EditorInterno({
     [onError],
   )
 
-  // --- Crear vértice al hacer clic en zona vacía ---
-  const onPaneClick = useCallback(
-    (evt: React.MouseEvent | MouseEvent) => {
+  // --- Inicialización única de Cytoscape ---
+  useEffect(() => {
+    if (!containerRef.current) return
+    const cy = cytoscape({
+      container: containerRef.current,
+      style: cytoStylesheet(dirigidoRef.current),
+      minZoom: 0.3,
+      maxZoom: 2.5,
+      wheelSensitivity: 0.2,
+    })
+    cyRef.current = cy
+
+    // Clic en zona vacía -> crear vértice.
+    cy.on('tap', (evt: EventObject) => {
       setMenu(null)
-      if (!modoEdicion) return
-      const pos = screenToFlowPosition({ x: evt.clientX, y: evt.clientY })
+      if (evt.target !== cy) return // solo el fondo
+      if (!modoRef.current) return
+      const g = grafoRef.current
       try {
-        const nombre = siguienteVertice(grafo.vertices)
-        if (grafo.vertices.includes(nombre)) throw new Error('El vértice ya existe.')
-        onPosiciones({ ...posiciones, [nombre]: { x: pos.x - 23, y: pos.y - 23 } })
-        onChange({ vertices: [...grafo.vertices, nombre], aristas: grafo.aristas })
+        const nombre = siguienteVertice(g.vertices)
+        if (g.vertices.includes(nombre)) throw new Error('El vértice ya existe.')
+        const pos = evt.position
+        onPosiciones({ ...posRef.current, [nombre]: { x: pos.x, y: pos.y } })
+        onChange({ vertices: [...g.vertices, nombre], aristas: g.aristas })
       } catch (e) {
         onError((e as Error).message)
       }
-    },
-    [modoEdicion, grafo, posiciones, onChange, onPosiciones, onError, screenToFlowPosition, siguienteVertice],
-  )
+    })
 
-  // --- Crear arista al conectar dos nodos ---
-  // `onConnectStart` recuerda el nodo donde EMPEZÓ el arrastre; así forzamos que
-  // ese nodo sea el ORIGEN (a→b si arrastro de a hacia b), evitando la flecha
-  // invertida que produce ConnectionMode.Loose cuando se suelta sobre otro nodo.
-  const onConnectStart = useCallback(
-    (_: unknown, params: { nodeId: string | null }) => {
-      connectStartRef.current = params.nodeId ?? null
-    },
-    [],
-  )
+    // Arrastre nodo->nodo para crear arista: registramos nodo origen en mousedown
+    // y comprobamos el nodo bajo el cursor al soltar.
+    cy.on('grab', 'node', (evt: EventObject) => {
+      dragSourceRef.current = (evt.target as NodeSingular).id()
+    })
 
-  const onConnect = useCallback(
-    (conn: Connection) => {
-      if (!conn.source || !conn.target) return
+    cy.on('free', 'node', (evt: EventObject) => {
+      const node = evt.target as NodeSingular
+      const origen = dragSourceRef.current
+      dragSourceRef.current = null
+      const pos = node.position()
+
+      // ¿Se soltó sobre otro nodo? -> crear arista; si no, persistir posición.
+      const destino = cy
+        .nodes()
+        .toArray()
+        .filter((n: NodeSingular) => n.id() !== node.id())
+        .find((n: NodeSingular) => {
+          const p = n.position()
+          return Math.hypot(p.x - pos.x, p.y - pos.y) < 46
+        })
+
+      if (origen && destino && modoRef.current) {
+        crearAristaRef.current(origen, destino.id())
+        // Devolver el nodo a su posición original (no lo movemos al soltar sobre otro).
+        const prev = posRef.current[node.id()]
+        if (prev) node.position(prev)
+      } else {
+        onPosiciones({ ...posRef.current, [node.id()]: { x: pos.x, y: pos.y } })
+      }
+    })
+
+    // Menú contextual (clic derecho) sobre nodo o arista.
+    cy.on('cxttap', 'node', (evt: EventObject) => {
+      evt.preventDefault?.()
+      const oe = evt.originalEvent as MouseEvent
+      setMenu({ tipo: 'nodo', id: (evt.target as NodeSingular).id(), x: oe.clientX, y: oe.clientY })
+    })
+    cy.on('cxttap', 'edge', (evt: EventObject) => {
+      evt.preventDefault?.()
+      const oe = evt.originalEvent as MouseEvent
+      setMenu({ tipo: 'arista', id: (evt.target as EdgeSingular).data('edgeId'), x: oe.clientX, y: oe.clientY })
+    })
+
+    return () => {
+      cy.destroy()
+      cyRef.current = null
+    }
+    // Solo se monta una vez; los handlers leen refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // --- Crear arista (usa refs para leer el estado actual) ---
+  const crearArista = useCallback(
+    (u: string, v: string) => {
+      const g = grafoRef.current
       try {
-        const origen = connectStartRef.current
-        // Forzamos el sentido según dónde empezó el arrastre.
-        let u = conn.source
-        let v = conn.target
-        if (origen) {
-          if (origen === conn.target) {
-            u = conn.target
-            v = conn.source
-          } else {
-            u = origen
-            v = conn.source === origen ? conn.target : conn.source
-          }
-        }
         if (u === v) throw new Error('No se permiten lazos.')
-        const existe = grafo.aristas.some((a) =>
-          dirigido ? a.inicio === u && a.fin === v : claveUnd(a.inicio, a.fin) === claveUnd(u, v),
+        const existe = g.aristas.some((a) =>
+          dirigidoRef.current ? a.inicio === u && a.fin === v : claveUnd(a.inicio, a.fin) === claveUnd(u, v),
         )
         if (existe) throw new Error('La arista ya existe.')
         let peso: number | undefined
-        if (ponderado) {
+        if (ponderadoRef.current) {
           const p = pedirPeso()
           if (p === null) return
           peso = p
         }
-        const id = siguienteArista(grafo.aristas)
-        onChange({ vertices: grafo.vertices, aristas: [...grafo.aristas, { id, inicio: u, fin: v, peso }] })
+        const id = siguienteArista(g.aristas)
+        onChange({ vertices: g.vertices, aristas: [...g.aristas, { id, inicio: u, fin: v, peso }] })
       } catch (e) {
         onError((e as Error).message)
       }
     },
-    [grafo, dirigido, ponderado, onChange, onError, pedirPeso, siguienteArista],
+    [onChange, onError, pedirPeso, siguienteArista],
   )
 
-  const onNodeDragStop = useCallback(
-    (_: unknown, node: Node) => {
-      onPosiciones({ ...posiciones, [node.id]: node.position })
-    },
-    [posiciones, onPosiciones],
-  )
+  // El handler de Cytoscape (registrado una sola vez) invoca esta ref, de modo
+  // que siempre usa la última versión de `crearArista`.
+  useEffect(() => {
+    crearAristaRef.current = crearArista
+  }, [crearArista])
 
-  const abrirMenuNodo = useCallback((evt: React.MouseEvent | MouseEvent, node: Node) => {
-    evt.preventDefault()
-    setMenu({ tipo: 'nodo', id: node.id, x: evt.clientX, y: evt.clientY })
-  }, [])
+  // --- Sincronizar estilo cuando cambia `dirigido` ---
+  useEffect(() => {
+    const cy = cyRef.current
+    if (!cy) return
+    cy.style(cytoStylesheet(dirigido))
+  }, [dirigido])
 
-  const abrirMenuArista = useCallback((evt: React.MouseEvent | MouseEvent, edge: Edge) => {
-    evt.preventDefault()
-    // El id visual es `${a.id}-${i}`; recuperamos el id lógico quitando el sufijo.
-    const idLogico = String(edge.id).replace(/-\d+$/, '')
-    setMenu({ tipo: 'arista', id: idLogico, x: evt.clientX, y: evt.clientY })
-  }, [])
+  // --- Reconciliar el modelo -> elementos de Cytoscape ---
+  useEffect(() => {
+    const cy = cyRef.current
+    if (!cy) return
+
+    const vivos = new Set(grafo.vertices)
+    const aristasVisibles = grafo.aristas.filter((a) => vivos.has(a.inicio) && vivos.has(a.fin))
+
+    cy.batch(() => {
+      // Nodos: añadir nuevos, quitar los que ya no están, actualizar posición.
+      const idsModelo = new Set(grafo.vertices)
+      cy.nodes().forEach((n: NodeSingular) => {
+        if (!idsModelo.has(n.id())) cy.remove(n)
+      })
+      grafo.vertices.forEach((v, i) => {
+        const n = cy.getElementById(v)
+        const pos = posiciones[v] ?? { x: 90 + (i % 5) * 120, y: 70 + Math.floor(i / 5) * 110 }
+        if (n.empty()) {
+          cy.add({ group: 'nodes', data: { id: v, label: v }, position: { ...pos } })
+        } else if (!n.grabbed()) {
+          n.position({ ...pos })
+        }
+      })
+
+      // Aristas: se reconstruyen por completo en cada reconciliación. Es simple y
+      // evita el problema de que source/target de una arista son inmutables en
+      // Cytoscape (un renombrado de vértice cambia los extremos).
+      cy.edges().remove()
+      aristasVisibles.forEach((a) => {
+        const label = ponderado && a.peso !== undefined ? `${a.id} (${a.peso})` : a.id
+        cy.add({
+          group: 'edges',
+          data: { id: `e_${a.id}`, edgeId: a.id, source: a.inicio, target: a.fin, label, loop: a.inicio === a.fin },
+        })
+      })
+    })
+  }, [grafo, posiciones, ponderado])
 
   const cerrarMenu = () => setMenu(null)
 
@@ -371,20 +349,14 @@ function EditorInterno({
 
   return (
     <Box
-      ref={wrapperRef}
       sx={{
         height,
-        bgcolor: '#20263B',
+        bgcolor: CANVAS_BG,
         borderRadius: 2,
         overflow: 'hidden',
         border: '1px solid',
         borderColor: 'divider',
         position: 'relative',
-        '& .react-flow__pane': { cursor: `${modoEdicion ? 'crosshair' : 'grab'} !important` },
-        '& .react-flow__pane.selection': { cursor: `${modoEdicion ? 'crosshair' : 'grab'} !important` },
-        '& .react-flow__pane.dragging': { cursor: 'grabbing !important' },
-        '& .react-flow__node': { cursor: 'grab !important' },
-        '& .react-flow__node.dragging': { cursor: 'grabbing !important' },
       }}
     >
       {grafo.vertices.length === 0 && modoEdicion && (
@@ -396,36 +368,40 @@ function EditorInterno({
           Haz clic en el lienzo para crear un vértice · arrastra de un nodo a otro para unir · clic derecho para editar
         </Typography>
       )}
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        connectionMode={ConnectionMode.Loose}
-        nodesConnectable={modoEdicion}
-        onNodesChange={onNodesChange}
-        onConnect={onConnect}
-        onConnectStart={onConnectStart}
-        onPaneClick={onPaneClick}
-        onNodeDragStop={onNodeDragStop}
-        onNodeContextMenu={abrirMenuNodo}
-        onEdgeContextMenu={abrirMenuArista}
-        fitView
-        fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
-        proOptions={{ hideAttribution: true }}
+
+      {/* Lienzo de Cytoscape */}
+      <Box ref={containerRef} sx={{ width: '100%', height: '100%' }} />
+
+      {/* Botón de modo edición/vista */}
+      <Tooltip
+        title={modoEdicion ? 'Modo edición (clic para crear, arrastrar para unir)' : 'Modo vista (solo mover)'}
+        placement="right"
       >
-        <Background color={MUTED} gap={20} />
-        <Controls showInteractive={false}>
-          <Tooltip
-            title={modoEdicion ? 'Modo edición (clic para crear, arrastrar para unir)' : 'Modo vista (solo mover)'}
-            placement="right"
-          >
-            <ControlButton onClick={() => setModoEdicion((m) => !m)} aria-label="Cambiar modo edición/vista">
-              {modoEdicion ? <EditIcon sx={{ fontSize: 16 }} /> : <PanToolAltIcon sx={{ fontSize: 16 }} />}
-            </ControlButton>
-          </Tooltip>
-        </Controls>
-      </ReactFlow>
+        <Box
+          component="button"
+          onClick={() => setModoEdicion((m) => !m)}
+          aria-label="Cambiar modo edición/vista"
+          sx={{
+            position: 'absolute',
+            bottom: 10,
+            left: 10,
+            zIndex: 6,
+            width: 32,
+            height: 32,
+            borderRadius: 1,
+            border: '1px solid',
+            borderColor: 'divider',
+            bgcolor: 'background.paper',
+            color: 'text.primary',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+          }}
+        >
+          {modoEdicion ? <EditIcon sx={{ fontSize: 16 }} /> : <PanToolAltIcon sx={{ fontSize: 16 }} />}
+        </Box>
+      </Tooltip>
 
       <Menu
         open={menu != null}
@@ -443,14 +419,6 @@ function EditorInterno({
         </MenuItem>
       </Menu>
     </Box>
-  )
-}
-
-export function InteractiveDirectedGraphEditor(props: Props) {
-  return (
-    <ReactFlowProvider>
-      <EditorInterno {...props} />
-    </ReactFlowProvider>
   )
 }
 

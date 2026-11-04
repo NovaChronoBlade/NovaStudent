@@ -45,9 +45,9 @@ const TEMAS: {
   disponible: boolean
 }[] = [
   { id: 'operaciones', titulo: 'Operaciones', subtitulo: 'Un grafo y dos grafos', icon: <CallMergeIcon sx={{ fontSize: 34 }} />, color: '#1E2761', disponible: true },
-  { id: 'algoritmos', titulo: 'Algoritmos', subtitulo: 'Dijkstra, Bellman, Floyd, Kruskal', icon: <RouteIcon sx={{ fontSize: 34 }} />, color: '#00C2A8', disponible: false },
+  { id: 'algoritmos', titulo: 'Algoritmos', subtitulo: 'Ordinal, Bellman, Dijkstra, Floyd', icon: <RouteIcon sx={{ fontSize: 34 }} />, color: '#00C2A8', disponible: true },
   { id: 'coloreado', titulo: 'Coloreado', subtitulo: 'Coloración de vértices', icon: <PaletteIcon sx={{ fontSize: 34 }} />, color: '#141A47', disponible: false },
-  { id: 'matrices', titulo: 'Matrices', subtitulo: 'Adyacencia e incidencia', icon: <GridOnIcon sx={{ fontSize: 34 }} />, color: '#6c5ce7', disponible: false },
+  { id: 'matrices', titulo: 'Matrices', subtitulo: 'Adyacencia, incidencia, circuitos', icon: <GridOnIcon sx={{ fontSize: 34 }} />, color: '#6c5ce7', disponible: true },
   { id: 'conjuntos', titulo: 'Conjuntos', subtitulo: 'Operaciones por conjuntos', icon: <JoinInnerIcon sx={{ fontSize: 34 }} />, color: '#0984e3', disponible: false },
   { id: 'arboles', titulo: 'Árboles como grafos', subtitulo: 'Recorridos y propiedades', icon: <ParkIcon sx={{ fontSize: 34 }} />, color: '#d63031', disponible: false },
 ]

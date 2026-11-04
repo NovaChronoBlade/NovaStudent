@@ -37,7 +37,8 @@ import '@xyflow/react/dist/style.css'
 import { Box, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import EditIcon from '@mui/icons-material/Edit'
 import PanToolAltIcon from '@mui/icons-material/PanToolAlt'
-import { DirectedParallelEdge } from './DirectedParallelEdge'
+import { GraphEdge } from './GraphEdge'
+import { calcularParallelIndices } from './parallelLayout'
 
 const NAVY = '#1E2761'
 const ICE = '#8497B0'
@@ -103,7 +104,7 @@ function VerticeNode({ data }: NodeProps) {
 }
 
 const nodeTypes = { vertice: VerticeNode }
-const edgeTypes = { dirigida: DirectedParallelEdge }
+const edgeTypes = { grafo: GraphEdge }
 
 type MenuState =
   | { tipo: 'nodo'; id: string; x: number; y: number }
@@ -129,12 +130,6 @@ interface Props {
 
 function claveUnd(a: string, b: string): string {
   return a < b ? `${a}::${b}` : `${b}::${a}`
-}
-
-function offsetAlternado(i: number): number {
-  if (i === 0) return 0
-  const paso = Math.ceil(i / 2)
-  return i % 2 === 1 ? paso : -paso
 }
 
 function EditorInterno({
@@ -168,17 +163,8 @@ function EditorInterno({
 
   const edgesCalculados: Edge[] = useMemo(() => {
     const visibles = grafo.aristas.filter((a) => grafo.vertices.includes(a.inicio) && grafo.vertices.includes(a.fin))
-    // Agrupamos por par NO dirigido para separar tanto las paralelas como los
-    // pares opuestos (a→b y b→a). El signo del offset depende del sentido para
-    // que a→b y b→a se curven a lados contrarios y no se solapen.
-    const contador = new Map<string, number>()
+    const parIdx = calcularParallelIndices(visibles, dirigido)
     return visibles.map((a, i) => {
-      const k = claveUnd(a.inicio, a.fin)
-      const posEnGrupo = contador.get(k) ?? 0
-      contador.set(k, posEnGrupo + 1)
-      const sentido = a.inicio <= a.fin ? 1 : -1
-      const base = offsetAlternado(posEnGrupo)
-      const parallelIndex = base === 0 ? (dirigido ? sentido * 0.9 : 0) : base
       const etiqueta = ponderado && a.peso !== undefined ? `${a.id} (${a.peso})` : a.id
       return {
         id: `${a.id}-${i}`,
@@ -187,8 +173,8 @@ function EditorInterno({
         sourceHandle: 's',
         targetHandle: 't',
         label: etiqueta,
-        type: 'dirigida',
-        data: { parallelIndex, directed: dirigido, color: ICE },
+        type: 'grafo',
+        data: { parallelIndex: parIdx[i], directed: dirigido, color: ICE },
       }
     })
   }, [grafo.aristas, grafo.vertices, dirigido, ponderado])

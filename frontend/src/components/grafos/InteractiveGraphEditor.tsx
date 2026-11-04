@@ -33,14 +33,14 @@ import '@xyflow/react/dist/style.css'
 import { Box, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import EditIcon from '@mui/icons-material/Edit'
 import PanToolAltIcon from '@mui/icons-material/PanToolAlt'
-import { ParallelEdge } from './ParallelEdge'
+import { GraphEdge } from './GraphEdge'
+import { calcularParallelIndices } from './parallelLayout'
 import {
   agregarArista,
   agregarVertice,
   clonarGrafo,
   eliminarArista,
   eliminarVertice,
-  claveArista,
   type Grafo,
 } from '../../algorithms/grafosOperaciones'
 
@@ -77,14 +77,7 @@ function VerticeNode({ data }: NodeProps) {
 }
 
 const nodeTypes = { vertice: VerticeNode }
-const edgeTypes = { paralela: ParallelEdge }
-
-// Secuencia de offsets alternados: 0, 1, -1, 2, -2, 3, -3… para separar paralelas.
-function offsetAlternado(i: number): number {
-  if (i === 0) return 0
-  const paso = Math.ceil(i / 2)
-  return i % 2 === 1 ? paso : -paso
-}
+const edgeTypes = { grafo: GraphEdge }
 
 type MenuState =
   | { tipo: 'nodo'; id: string; x: number; y: number }
@@ -123,25 +116,20 @@ function EditorInterno({ grafo, onChange, onError, posiciones, onPosiciones, hei
     const visibles = grafo.aristas.filter(
       (a) => grafo.vertices.includes(a.inicio) && grafo.vertices.includes(a.fin),
     )
-    // Agrupar por par de vértices (sin dirección) para separar las paralelas.
-    const contador = new Map<string, number>()
-    return visibles.map((a, i) => {
-      const k = claveArista(a.inicio, a.fin)
-      const posEnGrupo = contador.get(k) ?? 0
-      contador.set(k, posEnGrupo + 1)
-      return {
-        id: `${a.nombre}-${i}`,
-        source: a.inicio,
-        target: a.fin,
-        type: 'paralela',
-        label: a.nombre,
-        data: {
-          nombre: a.nombre,
-          color: a.esConexionSuma ? '#8E24AA' : ICE,
-          parallelIndex: offsetAlternado(posEnGrupo),
-        },
-      }
-    })
+    const parIdx = calcularParallelIndices(visibles, false)
+    return visibles.map((a, i) => ({
+      id: `${a.nombre}-${i}`,
+      source: a.inicio,
+      target: a.fin,
+      type: 'grafo',
+      label: a.nombre,
+      data: {
+        nombre: a.nombre,
+        color: a.esConexionSuma ? '#8E24AA' : ICE,
+        directed: false,
+        parallelIndex: parIdx[i],
+      },
+    }))
   }, [grafo.aristas, grafo.vertices])
 
   // Estado controlado por React Flow: permite arrastrar los nodos con fluidez

@@ -430,7 +430,7 @@ function ConPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
                     <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block', mb: 0.5 }}>
                       ARISTAS RESALTADAS (★)
                     </Typography>
-                    <GraphCanvas grafo={grafoCanvasResultado} height={240} vacioLabel="" />
+                    <GraphCanvas grafo={grafoCanvasResultado} dirigido={dirigido} height={240} vacioLabel="" />
                   </Box>
                 )}
 

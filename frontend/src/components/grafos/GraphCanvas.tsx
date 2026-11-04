@@ -5,7 +5,7 @@
  * la topología (p. ej. tras aplicar una operación) se reorganiza y se reencuadra
  * automáticamente, sin necesidad de mover el grafo a mano.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -23,15 +23,9 @@ import {
 import '@xyflow/react/dist/style.css'
 import dagre from '@dagrejs/dagre'
 import { Box, Typography } from '@mui/material'
-import { ParallelEdge } from './ParallelEdge'
-import { claveArista, type Grafo } from '../../algorithms/grafosOperaciones'
-
-// Secuencia de offsets alternados: 0, 1, -1, 2, -2… para separar aristas paralelas.
-function offsetAlternado(i: number): number {
-  if (i === 0) return 0
-  const paso = Math.ceil(i / 2)
-  return i % 2 === 1 ? paso : -paso
-}
+import { GraphEdge } from './GraphEdge'
+import { calcularParallelIndices } from './parallelLayout'
+import { type Grafo } from '../../algorithms/grafosOperaciones'
 
 // Paleta coherente con GraphDemo / docs 05-diseño-ui
 const NAVY = '#1E2761'
@@ -70,7 +64,7 @@ function VerticeNode({ data }: NodeProps) {
 }
 
 const nodeTypes = { vertice: VerticeNode }
-const edgeTypes = { paralela: ParallelEdge }
+const edgeTypes = { grafo: GraphEdge }
 
 // Colores para las conexiones generadas por la operación "suma".
 const PALETA_SUMA = [
@@ -97,12 +91,14 @@ interface GraphCanvasProps {
   grafo: Grafo
   /** Colorea las conexiones añadidas por la operación "suma". */
   colorearSuma?: boolean
+  /** Dibuja flechas (grafo dirigido). */
+  dirigido?: boolean
   /** Mensaje cuando el grafo está vacío. */
   vacioLabel?: string
   height?: number
 }
 
-function GraphCanvasInner({ grafo, colorearSuma = false, height = 320 }: GraphCanvasProps) {
+function GraphCanvasInner({ grafo, colorearSuma = false, dirigido = false, height = 320 }: GraphCanvasProps) {
   const { fitView } = useReactFlow()
 
   // Firma estable que cambia solo cuando cambia la topología del grafo.
@@ -127,22 +123,20 @@ function GraphCanvasInner({ grafo, colorearSuma = false, height = 320 }: GraphCa
     const visibles = grafo.aristas.filter(
       (a) => grafo.vertices.includes(a.inicio) && grafo.vertices.includes(a.fin),
     )
-    const contador = new Map<string, number>()
+    const parIdx = calcularParallelIndices(visibles, dirigido)
     const edges: Edge[] = visibles.map((a, i) => {
       const color = colorearSuma && a.esConexionSuma ? colorSuma(a.grupoSuma || 's') : ICE
-      const k = claveArista(a.inicio, a.fin)
-      const posEnGrupo = contador.get(k) ?? 0
-      contador.set(k, posEnGrupo + 1)
       return {
         id: `${a.nombre}-${i}`,
         source: a.inicio,
         target: a.fin,
-        type: 'paralela',
+        type: 'grafo',
         label: a.nombre,
         data: {
           nombre: a.nombre,
           color,
-          parallelIndex: offsetAlternado(posEnGrupo),
+          directed: dirigido,
+          parallelIndex: parIdx[i],
         },
       }
     })
@@ -158,7 +152,7 @@ function GraphCanvasInner({ grafo, colorearSuma = false, height = 320 }: GraphCa
 
     return { nodosLayout: calcularLayout(nodes, edges), edgesCalc: edges }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firma, colorearSuma])
+  }, [firma, colorearSuma, dirigido])
 
   const [nodos, setNodos, onNodesChange] = useNodesState(nodosLayout)
   const [edges, setEdges] = useEdgesState(edgesCalc)
@@ -169,7 +163,7 @@ function GraphCanvasInner({ grafo, colorearSuma = false, height = 320 }: GraphCa
     setEdges(edgesCalc)
     window.requestAnimationFrame(() => fitView({ padding: 0.25, duration: 300 }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firma, colorearSuma])
+  }, [firma, colorearSuma, dirigido])
 
   return (
     <Box sx={{ height, bgcolor: '#20263B', borderRadius: 2, overflow: 'hidden', border: '1px solid', borderColor: 'divider' }}>
@@ -193,16 +187,15 @@ function GraphCanvasInner({ grafo, colorearSuma = false, height = 320 }: GraphCa
 export function GraphCanvas({
   grafo,
   colorearSuma = false,
+  dirigido = false,
   vacioLabel = 'Sin vértices para visualizar',
   height = 320,
 }: GraphCanvasProps) {
   // Clave que fuerza remount al cambiar la topología, garantizando layout limpio + fit.
-  const firma = useMemo(
+  const key = useMemo(
     () => JSON.stringify({ v: grafo.vertices, a: grafo.aristas.map((e) => [e.nombre, e.inicio, e.fin]) }),
     [grafo],
   )
-  const [key, setKey] = useState(firma)
-  useEffect(() => setKey(firma), [firma])
 
   if (!grafo.vertices.length) {
     return (
@@ -227,7 +220,7 @@ export function GraphCanvas({
 
   return (
     <ReactFlowProvider>
-      <GraphCanvasInner key={key} grafo={grafo} colorearSuma={colorearSuma} height={height} />
+      <GraphCanvasInner key={key} grafo={grafo} colorearSuma={colorearSuma} dirigido={dirigido} height={height} />
     </ReactFlowProvider>
   )
 }

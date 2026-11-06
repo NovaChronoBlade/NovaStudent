@@ -156,13 +156,16 @@ export const HuffmanPage: React.FC<HuffmanPageProps> = ({ onVolver }) => {
     [simSteps, currentStep],
   )
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => {
-    if (!step) return
-    if (step.type === 'init') setActiveTab(0)
-    else if (step.type === 'merge') setActiveTab(1)
-    else if (step.type === 'done') setActiveTab(2)
-  }, [step])
+  // La pestaña sigue automáticamente al paso de la simulación, pero un clic
+  // manual del usuario manda hasta que cambia el paso. Se usa el patrón oficial
+  // de React de "ajustar estado durante el render" comparando con el paso
+  // previo almacenado en estado (sin efecto ni ref).
+  const [prevStep, setPrevStep] = useState<number>(-1)
+  if (step && currentStep !== prevStep) {
+    setPrevStep(currentStep)
+    const autoTab = step.type === 'init' ? 0 : step.type === 'merge' ? 1 : 2
+    if (autoTab !== activeTab) setActiveTab(autoTab)
+  }
 
   useEffect(() => {
     if (isPlaying) {
@@ -248,6 +251,7 @@ export const HuffmanPage: React.FC<HuffmanPageProps> = ({ onVolver }) => {
             visibleNodeIds={step.visibleNodeIds}
             highlightedIds={step.highlightedIds}
             rootId={result.rootId}
+            totalLen={result.totalLen}
             fitKey={currentStep}
           />
         )

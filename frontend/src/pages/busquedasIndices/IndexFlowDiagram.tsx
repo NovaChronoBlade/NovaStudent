@@ -1,181 +1,122 @@
-import React, { useMemo } from 'react'
-import {
-  ReactFlow,
-  Background,
-  Controls,
-  BackgroundVariant,
-  MarkerType,
-  Handle,
-  Position,
-  type Node,
-  type Edge,
-  type NodeProps,
-} from '@xyflow/react'
-import '@xyflow/react/dist/style.css'
-import { Box, Chip, Paper, Typography } from '@mui/material'
+/**
+ * IndexFlowDiagram — diagrama de bloques de índice/datos con Cytoscape.js
+ * (antes React Flow). Cada bloque es un nodo rectangular con etiqueta
+ * multilínea (título + registros) y posición fija (layout `preset`), de modo
+ * que se conserva la disposición izquierda→derecha índice → datos.
+ */
+import React, { useEffect, useMemo, useRef } from 'react'
+import cytoscape, { type Core, type ElementDefinition } from 'cytoscape'
+import { Box } from '@mui/material'
 import type { UnNivelCalculo, MultinivelCalculo, RutaBusquedaRegistro } from './types'
 
-// Nodo Personalizado para Bloque de Índice
-function BloqueIndiceNode({ data }: NodeProps) {
-  const d = data as {
-    titulo: string
-    subtitulo: string
-    numero: number
-    esRaiz?: boolean
-    esRuta?: boolean
-    registros: string[]
-  }
+// Paleta
+const NAVY = '#1E2761'
+const TEAL = '#00C2A8'
+const SLATE = '#475569'
+const GRAY = '#94A3B8'
 
-  return (
-    <Paper
-      elevation={d.esRuta ? 4 : 1}
-      sx={{
-        width: 190,
-        borderRadius: 2,
-        overflow: 'hidden',
-        border: '2px solid',
-        borderColor: d.esRuta ? 'secondary.main' : d.esRaiz ? 'primary.main' : '#94A3B8',
-        bgcolor: 'background.paper',
-        boxShadow: d.esRuta ? '0 0 12px rgba(0, 194, 168, 0.4)' : undefined,
-      }}
-    >
-      <Handle type="target" position={Position.Left} style={{ background: '#00C2A8' }} />
-
-      <Box
-        sx={{
-          bgcolor: d.esRuta ? 'secondary.main' : d.esRaiz ? 'primary.main' : '#475569',
-          color: '#ffffff',
-          px: 1.5,
-          py: 0.6,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}
-      >
-        <Typography variant="caption" sx={{ fontWeight: 800 }}>
-          {d.titulo}
-        </Typography>
-        <Chip
-          size="small"
-          label={`B${d.numero}`}
-          sx={{
-            height: 18,
-            fontSize: '9.5px',
-            bgcolor: 'rgba(255,255,255,0.2)',
-            color: '#fff',
-            fontWeight: 700,
-          }}
-        />
-      </Box>
-
-      <Box sx={{ p: 1 }}>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, fontSize: '10px' }}>
-          {d.subtitulo}
-        </Typography>
-        {d.registros.map((reg, idx) => (
-          <Box
-            key={idx}
-            sx={{
-              fontSize: '11px',
-              fontFamily: 'var(--font-mono)',
-              py: 0.2,
-              px: 0.5,
-              borderRadius: 0.5,
-              bgcolor: 'action.hover',
-              my: 0.3,
-            }}
-          >
-            {reg}
-          </Box>
-        ))}
-      </Box>
-
-      <Handle type="source" position={Position.Right} style={{ background: '#00C2A8' }} />
-    </Paper>
-  )
-}
-
-// Nodo Personalizado para Bloque de Datos
-function BloqueDatoNode({ data }: NodeProps) {
-  const d = data as {
-    numero: number
-    esRuta?: boolean
-    registros: string[]
-  }
-
-  return (
-    <Paper
-      elevation={d.esRuta ? 4 : 1}
-      sx={{
-        width: 190,
-        borderRadius: 2,
-        overflow: 'hidden',
-        border: '2px solid',
-        borderColor: d.esRuta ? 'secondary.main' : '#00C2A8',
-        bgcolor: 'background.paper',
-        boxShadow: d.esRuta ? '0 0 12px rgba(0, 194, 168, 0.4)' : undefined,
-      }}
-    >
-      <Handle type="target" position={Position.Left} style={{ background: '#00C2A8' }} />
-
-      <Box
-        sx={{
-          bgcolor: d.esRuta ? 'secondary.main' : '#00C2A8',
-          color: '#ffffff',
-          px: 1.5,
-          py: 0.6,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}
-      >
-        <Typography variant="caption" sx={{ fontWeight: 800 }}>
-          Bloque Datos
-        </Typography>
-        <Chip
-          size="small"
-          label={`B${d.numero}`}
-          sx={{
-            height: 18,
-            fontSize: '9.5px',
-            bgcolor: 'rgba(255,255,255,0.25)',
-            color: '#fff',
-            fontWeight: 700,
-          }}
-        />
-      </Box>
-
-      <Box sx={{ p: 1 }}>
-        {d.registros.map((reg, idx) => (
-          <Box
-            key={idx}
-            sx={{
-              fontSize: '11px',
-              fontFamily: 'var(--font-mono)',
-              py: 0.2,
-              px: 0.5,
-              borderRadius: 0.5,
-              bgcolor: 'action.hover',
-              my: 0.3,
-            }}
-          >
-            {reg}
-          </Box>
-        ))}
-      </Box>
-    </Paper>
-  )
-}
-
-const nodeTypes = {
-  bloqueIndice: BloqueIndiceNode,
-  bloqueDato: BloqueDatoNode,
-}
+const BLOCK_W = 190
+const BLOCK_H = 96
 
 interface IndexFlowDiagramProps {
   calculo: UnNivelCalculo | MultinivelCalculo
   tipoVista: 'un-nivel' | 'multinivel'
   ruta?: RutaBusquedaRegistro | null
+}
+
+type BloqueTipo = 'indice' | 'dato'
+
+interface BloqueData {
+  id: string
+  tipo: BloqueTipo
+  titulo: string
+  numero: number
+  esRaiz: boolean
+  esRuta: boolean
+  registros: string[]
+  x: number
+  y: number
+}
+
+interface ConexionData {
+  id: string
+  source: string
+  target: string
+  esRuta: boolean
+}
+
+// Hoja de estilos del diagrama
+function flowStylesheet(): cytoscape.StylesheetJson {
+  return [
+    {
+      selector: 'node',
+      style: {
+        shape: 'round-rectangle',
+        width: BLOCK_W,
+        height: BLOCK_H,
+        'background-color': '#ffffff',
+        'border-width': 2,
+        'border-color': GRAY,
+        label: 'data(label)',
+        'text-wrap': 'wrap',
+        'text-max-width': `${BLOCK_W - 16}px`,
+        'text-valign': 'center',
+        'text-halign': 'center',
+        'font-size': 10,
+        'font-family': 'monospace',
+        color: '#1E2761',
+        'text-margin-y': 2,
+      },
+    },
+    {
+      // Bloque índice raíz
+      selector: 'node.indice-raiz',
+      style: { 'border-color': NAVY, 'border-width': 2.5 },
+    },
+    {
+      // Bloque índice intermedio
+      selector: 'node.indice',
+      style: { 'border-color': SLATE },
+    },
+    {
+      // Bloque de datos
+      selector: 'node.dato',
+      style: { 'border-color': TEAL },
+    },
+    {
+      // Bloque en la ruta de búsqueda
+      selector: 'node.ruta',
+      style: {
+        'border-color': TEAL,
+        'border-width': 3.5,
+        'background-color': '#ECFEFB',
+      },
+    },
+    {
+      selector: 'edge',
+      style: {
+        width: 1.6,
+        'curve-style': 'bezier',
+        'line-color': GRAY,
+        'target-arrow-color': GRAY,
+        'target-arrow-shape': 'triangle',
+        'arrow-scale': 1,
+      },
+    },
+    {
+      selector: 'edge.ruta',
+      style: {
+        width: 3,
+        'line-color': TEAL,
+        'target-arrow-color': TEAL,
+      },
+    },
+  ]
+}
+
+function etiquetaBloque(b: BloqueData): string {
+  const header = b.tipo === 'dato' ? `Bloque Datos · B${b.numero}` : `${b.titulo} · B${b.numero}`
+  return `${header}\n${'─'.repeat(18)}\n${b.registros.join('\n')}`
 }
 
 export const IndexFlowDiagram: React.FC<IndexFlowDiagramProps> = ({
@@ -187,77 +128,55 @@ export const IndexFlowDiagram: React.FC<IndexFlowDiagramProps> = ({
   const unNivel = calculo as UnNivelCalculo
   const multi = calculo as MultinivelCalculo
 
-  const { nodes, edges } = useMemo(() => {
-    const rawNodes: Node[] = []
-    const rawEdges: Edge[] = []
+  const { bloques, conexiones } = useMemo(() => {
+    const bloques: BloqueData[] = []
+    const conexiones: ConexionData[] = []
 
-    const xGap = 280
-    const yGap = 160
+    const xGap = 300
+    const yGap = 150
 
     if (esUnNivel) {
-      // Nodos Índice
       const numBloquesIndice = Math.min(3, unNivel.bi)
       for (let i = 1; i <= numBloquesIndice; i++) {
-        const esRuta = ruta && ruta.pasos[0]?.bloque === i
+        const esRuta = Boolean(ruta && ruta.pasos[0]?.bloque === i)
         const inicio = (i - 1) * unNivel.bfri + 1
         const fin = Math.min(i * unNivel.bfri, unNivel.ri)
-        const regs = [`Entrada ${inicio} → Ptr`, `...`, `Entrada ${fin} → Ptr`]
-
-        rawNodes.push({
+        bloques.push({
           id: `idx-${i}`,
-          type: 'bloqueIndice',
-          position: { x: 40, y: 40 + (i - 1) * yGap },
-          data: {
-            titulo: 'Índice de 1 Nivel',
-            subtitulo: `${unNivel.tipo === 'primario' ? 'No Denso' : 'Denso'}`,
-            numero: i,
-            esRaiz: true,
-            esRuta,
-            registros: regs,
-          },
+          tipo: 'indice',
+          titulo: 'Índice 1 Nivel',
+          numero: i,
+          esRaiz: true,
+          esRuta,
+          registros: [`Entrada ${inicio} → Ptr`, '...', `Entrada ${fin} → Ptr`],
+          x: 0,
+          y: (i - 1) * yGap,
         })
       }
 
-      // Nodos Datos
       const numBloquesDatos = Math.min(3, unNivel.b)
       for (let i = 1; i <= numBloquesDatos; i++) {
-        const esRuta = ruta && ruta.bloqueDato === i
+        const esRuta = Boolean(ruta && ruta.bloqueDato === i)
         const inicio = (i - 1) * unNivel.bfr + 1
         const fin = Math.min(i * unNivel.bfr, unNivel.r)
-        const regs = [`Reg. ${inicio}`, `...`, `Reg. ${fin}`]
-
-        rawNodes.push({
+        bloques.push({
           id: `dat-${i}`,
-          type: 'bloqueDato',
-          position: { x: 40 + xGap, y: 40 + (i - 1) * yGap },
-          data: {
-            numero: i,
-            esRuta,
-            registros: regs,
-          },
+          tipo: 'dato',
+          titulo: 'Bloque Datos',
+          numero: i,
+          esRaiz: false,
+          esRuta,
+          registros: [`Reg. ${inicio}`, '...', `Reg. ${fin}`],
+          x: xGap,
+          y: (i - 1) * yGap,
         })
       }
 
-      // Conexiones de ejemplo / ruta
       for (let i = 1; i <= Math.min(numBloquesIndice, numBloquesDatos); i++) {
         const esRutaEdge = Boolean(ruta && ruta.pasos[0]?.bloque === i && ruta.bloqueDato === i)
-        rawEdges.push({
-          id: `e-idx-${i}-dat-${i}`,
-          source: `idx-${i}`,
-          target: `dat-${i}`,
-          animated: esRutaEdge,
-          style: {
-            stroke: esRutaEdge ? '#00C2A8' : '#94A3B8',
-            strokeWidth: esRutaEdge ? 3 : 1.5,
-          },
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            color: esRutaEdge ? '#00C2A8' : '#94A3B8',
-          },
-        })
+        conexiones.push({ id: `e-idx-${i}-dat-${i}`, source: `idx-${i}`, target: `dat-${i}`, esRuta: esRutaEdge })
       }
     } else {
-      // Multinivel
       const nivelesVisuales = [...multi.niveles].reverse()
 
       nivelesVisuales.forEach((niv, colIdx) => {
@@ -268,68 +187,131 @@ export const IndexFlowDiagram: React.FC<IndexFlowDiagramProps> = ({
         for (let b = 1; b <= bloquesVisibles; b++) {
           const pasoRuta = ruta?.pasos.find((p) => p.nivel.includes(`Nivel ${numNivel}`))
           const esRuta = pasoRuta ? pasoRuta.bloque === b : false
-
-          rawNodes.push({
+          bloques.push({
             id: `lvl-${numNivel}-${b}`,
-            type: 'bloqueIndice',
-            position: { x: 40 + colIdx * xGap, y: 40 + (b - 1) * yGap },
-            data: {
-              titulo: esRaiz ? `Nivel ${numNivel} (Raíz)` : `Nivel ${numNivel}`,
-              subtitulo: `fo = ${multi.fo}`,
-              numero: b,
-              esRaiz,
-              esRuta,
-              registros: [`Ptr 1 → B1`, `Ptr 2 → B2`],
-            },
+            tipo: 'indice',
+            titulo: esRaiz ? `Nivel ${numNivel} (Raíz)` : `Nivel ${numNivel}`,
+            numero: b,
+            esRaiz,
+            esRuta,
+            registros: ['Ptr 1 → B1', 'Ptr 2 → B2'],
+            x: colIdx * xGap,
+            y: (b - 1) * yGap,
           })
         }
       })
 
-      // Columna de Datos
       const datosColIdx = nivelesVisuales.length
       const bloquesDatosVisibles = Math.min(2, multi.b)
       for (let b = 1; b <= bloquesDatosVisibles; b++) {
-        const esRuta = ruta && ruta.bloqueDato === b
-        rawNodes.push({
+        const esRuta = Boolean(ruta && ruta.bloqueDato === b)
+        bloques.push({
           id: `dat-${b}`,
-          type: 'bloqueDato',
-          position: { x: 40 + datosColIdx * xGap, y: 40 + (b - 1) * yGap },
-          data: {
-            numero: b,
-            esRuta,
-            registros: [`Reg. ${(b - 1) * multi.bfr + 1}`, `...`],
-          },
+          tipo: 'dato',
+          titulo: 'Bloque Datos',
+          numero: b,
+          esRaiz: false,
+          esRuta,
+          registros: [`Reg. ${(b - 1) * multi.bfr + 1}`, '...'],
+          x: datosColIdx * xGap,
+          y: (b - 1) * yGap,
         })
       }
 
-      // Aristas jerárquicas
       for (let c = 0; c < nivelesVisuales.length - 1; c++) {
         const numOrigen = multi.t - c
         const numDestino = numOrigen - 1
-        rawEdges.push({
+        conexiones.push({
           id: `e-lvl-${numOrigen}-lvl-${numDestino}`,
           source: `lvl-${numOrigen}-1`,
           target: `lvl-${numDestino}-1`,
-          animated: true,
-          style: { stroke: '#00C2A8', strokeWidth: 2 },
-          markerEnd: { type: MarkerType.ArrowClosed, color: '#00C2A8' },
+          esRuta: true,
         })
       }
 
-      // Arista al nivel de datos
-      const ultimoNivel = 1
-      rawEdges.push({
-        id: `e-lvl-1-dat-1`,
-        source: `lvl-${ultimoNivel}-1`,
-        target: `dat-1`,
-        animated: true,
-        style: { stroke: '#00C2A8', strokeWidth: 2 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: '#00C2A8' },
-      })
+      conexiones.push({ id: 'e-lvl-1-dat-1', source: 'lvl-1-1', target: 'dat-1', esRuta: true })
     }
 
-    return { nodes: rawNodes, edges: rawEdges }
+    return { bloques, conexiones }
   }, [esUnNivel, unNivel, multi, ruta])
+
+  const elements = useMemo<ElementDefinition[]>(() => {
+    const els: ElementDefinition[] = []
+    bloques.forEach((b) => {
+      const classes: string[] = []
+      if (b.tipo === 'dato') classes.push('dato')
+      else if (b.esRaiz) classes.push('indice-raiz')
+      else classes.push('indice')
+      if (b.esRuta) classes.push('ruta')
+      els.push({
+        group: 'nodes',
+        data: { id: b.id, label: etiquetaBloque(b) },
+        position: { x: b.x, y: b.y },
+        classes: classes.join(' '),
+      })
+    })
+    conexiones.forEach((c) => {
+      els.push({
+        group: 'edges',
+        data: { id: c.id, source: c.source, target: c.target },
+        classes: c.esRuta ? 'ruta' : undefined,
+      })
+    })
+    return els
+  }, [bloques, conexiones])
+
+  const containerRef = useRef<HTMLDivElement>(null)
+  const cyRef = useRef<Core | null>(null)
+
+  const firma = useMemo(
+    () => JSON.stringify(elements.map((e) => [e.data.id, e.classes, e.position])),
+    [elements],
+  )
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const cy = cytoscape({
+      container,
+      style: flowStylesheet(),
+      minZoom: 0.2,
+      maxZoom: 2,
+      wheelSensitivity: 0.2,
+      boxSelectionEnabled: false,
+      autounselectify: true,
+    })
+    cyRef.current = cy
+    return () => {
+      cy.destroy()
+      cyRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const cy = cyRef.current
+    if (!cy || cy.destroyed()) return
+    cy.batch(() => {
+      cy.elements().remove()
+      cy.add(elements)
+    })
+    cy.layout({ name: 'preset', padding: 30, animate: false }).run()
+    cy.resize()
+    cy.fit(undefined, 30)
+  }, [firma, elements])
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      const cy = cyRef.current
+      if (cy && !cy.destroyed()) {
+        cy.resize()
+        cy.fit(undefined, 30)
+      }
+    })
+    ro.observe(container)
+    return () => ro.disconnect()
+  }, [])
 
   return (
     <Box
@@ -344,16 +326,7 @@ export const IndexFlowDiagram: React.FC<IndexFlowDiagramProps> = ({
         mb: 3,
       }}
     >
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        fitView
-        attributionPosition="bottom-right"
-      >
-        <Background variant={BackgroundVariant.Dots} gap={16} size={1} />
-        <Controls />
-      </ReactFlow>
+      <Box ref={containerRef} sx={{ width: '100%', height: '100%' }} />
     </Box>
   )
 }

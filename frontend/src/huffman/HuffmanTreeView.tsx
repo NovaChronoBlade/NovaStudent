@@ -1,33 +1,29 @@
-import React, { useEffect, useCallback, useMemo, useState } from 'react'
-import {
-  ReactFlow,
-  Background,
-  BackgroundVariant,
-  Controls,
-  useNodesState,
-  useEdgesState,
-  type Node,
-  type Edge,
-  MarkerType,
-  BaseEdge,
-  EdgeLabelRenderer,
-  getBezierPath,
-  type EdgeProps,
-  Handle,
-  Position,
-} from '@xyflow/react'
-import '@xyflow/react/dist/style.css'
+/**
+ * HuffmanTreeView — lienzo del árbol de Huffman con Cytoscape.js (antes React Flow).
+ *
+ * Motivo del cambio: unificar el visualizador con el resto del módulo de grafos,
+ * que ya usa Cytoscape (ver components/grafos/GraphCanvas.tsx y cytoStyle.ts).
+ * Cytoscape dibuja las aristas, las etiquetas de bit y el layout jerárquico de
+ * forma nativa; aquí reaprovechamos el mismo ciclo de vida (crear → batch add →
+ * layout → fit → ResizeObserver → destroy).
+ *
+ * El árbol respeta EXACTAMENTE la forma de las notas de clase: la posición de
+ * cada nodo se calcula con `computePositions` (DFS in-order, igual que antes) y
+ * se inyecta como layout `preset`, de modo que el hijo izquierdo (0) queda a la
+ * izquierda y el derecho (1) a la derecha, sin que un layout automático altere
+ * el orden.
+ */
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import cytoscape, { type Core } from 'cytoscape'
 import { Box, Chip, Stack, Tooltip, IconButton } from '@mui/material'
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
 import type { HuffmanNode } from './huffmanTypes'
 
-// ─── Palette ──────────────────────────────────────────────────────────────────
+// ─── Paleta ─────────────────────────────────────────────────────────────────
 
 const NAVY        = '#1E2761'
 const NAVY_DARK   = '#141A47'
 const TEAL        = '#00C2A8'
-const TEAL_DARK   = '#009E89'
-const TEAL_LIGHT  = '#B2F0E8'
 const AMBER       = '#F5A623'
 const AMBER_LIGHT = '#FFF3D4'
 const PURPLE      = '#6C63FF'
@@ -36,14 +32,13 @@ const PURPLE_LIGHT= '#EAE8FF'
 const GRAY_LIGHT  = '#E2E8F0'
 const EDGE_ZERO   = '#3B82F6'
 const EDGE_ONE    = '#EC4899'
+const CANVAS_BG   = '#F4F7FF'
 
-const NODE_W = 80
-const NODE_H = 80
+const NODE_SIZE = 64
+const H_GAP     = 46   // separación horizontal extra entre hojas
+const V_GAP     = 130  // separación vertical entre niveles
 
-// ─── Layout algorithm (in-order DFS — guarantees left=0, right=1) ────────────
-
-const H_GAP   = 30   // extra horizontal gap between leaf slots
-const V_GAP   = 110  // vertical gap between levels
+// ─── Layout determinista (DFS in-order → garantiza izq=0, der=1) ─────────────
 
 function computePositions(
   visibleNodes: HuffmanNode[],
@@ -55,7 +50,7 @@ function computePositions(
   const getLeft  = (id: string) => { const n = nodeMap.get(id); return n?.left  && visibleIds.has(n.left)  ? n.left  : null }
   const getRight = (id: string) => { const n = nodeMap.get(id); return n?.right && visibleIds.has(n.right) ? n.right : null }
 
-  // 1. Assign leaf slots by in-order traversal
+  // 1. Asignar "slots" horizontales a las hojas por recorrido in-order
   let leafSlot = 0
   const slotMap = new Map<string, number>()
 
@@ -75,7 +70,7 @@ function computePositions(
   }
   inOrder(rootId)
 
-  // 2. Assign depth by BFS
+  // 2. Asignar profundidad (y) por BFS
   const depthMap = new Map<string, number>([[rootId, 0]])
   const queue = [rootId]
   while (queue.length > 0) {
@@ -87,221 +82,173 @@ function computePositions(
     if (r) { depthMap.set(r, depth + 1); queue.push(r) }
   }
 
-  const step = NODE_W + H_GAP
+  const step = NODE_SIZE + H_GAP
   const positions = new Map<string, { x: number; y: number }>()
   visibleNodes.forEach((n) => {
     const slot  = slotMap.get(n.id) ?? 0
     const depth = depthMap.get(n.id) ?? 0
-    positions.set(n.id, {
-      x: slot * step,
-      y: depth * V_GAP,
-    })
+    positions.set(n.id, { x: slot * step, y: depth * V_GAP })
   })
 
   return positions
 }
 
-// ─── Custom Node Data ─────────────────────────────────────────────────────────
+// ─── Hoja de estilos de Cytoscape para el árbol ──────────────────────────────
 
-interface NodeData extends Record<string, unknown> {
-  char: string | null
-  prob: number
-  isLeaf: boolean
-  isRoot: boolean
-  isHighlighted: boolean
+function huffmanStylesheet(): cytoscape.StylesheetJson {
+  return [
+    {
+      // Nodo interno (por defecto): círculo lila con la probabilidad.
+      selector: 'node',
+      style: {
+        width: NODE_SIZE,
+        height: NODE_SIZE,
+        shape: 'ellipse',
+        'background-color': PURPLE_LIGHT,
+        'border-color': PURPLE,
+        'border-width': 2.5,
+        label: 'data(label)',
+        color: PURPLE_DARK,
+        'font-size': 12,
+        'font-weight': 800,
+        'text-valign': 'center',
+        'text-halign': 'center',
+        'text-wrap': 'wrap',
+      },
+    },
+    {
+      // Hojas: cuadrado redondeado teal con la letra + probabilidad.
+      selector: 'node.leaf',
+      style: {
+        shape: 'round-rectangle',
+        'background-color': TEAL,
+        'border-color': '#ffffff',
+        'border-width': 2,
+        color: '#ffffff',
+        'font-size': 13,
+      },
+    },
+    {
+      // Raíz: círculo navy con borde ámbar.
+      selector: 'node.root',
+      style: {
+        shape: 'ellipse',
+        'background-color': NAVY,
+        'border-color': AMBER,
+        'border-width': 3.5,
+        color: '#ffffff',
+        'font-size': 12,
+      },
+    },
+    {
+      // Nodo activo en el paso actual.
+      selector: 'node.highlight',
+      style: {
+        'background-color': AMBER,
+        'border-color': '#F97316',
+        'border-width': 3.5,
+        color: '#ffffff',
+      },
+    },
+    {
+      selector: 'edge',
+      style: {
+        width: 2.6,
+        'curve-style': 'straight',
+        'line-color': EDGE_ZERO,
+        'target-arrow-shape': 'none',
+        label: 'data(bit)',
+        color: '#ffffff',
+        'font-size': 11,
+        'font-weight': 800,
+        'font-family': 'monospace',
+        'text-background-color': EDGE_ZERO,
+        'text-background-opacity': 1,
+        'text-background-padding': '3px',
+        'text-background-shape': 'roundrectangle',
+        'text-border-color': '#ffffff',
+        'text-border-width': 1.5,
+        'text-border-opacity': 1,
+      },
+    },
+    {
+      // Arista con bit 1.
+      selector: 'edge.bit1',
+      style: {
+        'line-color': EDGE_ONE,
+        'text-background-color': EDGE_ONE,
+      },
+    },
+  ]
 }
 
-const handleStyle: React.CSSProperties = {
-  background: 'transparent',
-  border: 'none',
-  width: 1,
-  height: 1,
+// ─── Construcción de elementos de Cytoscape ───────────────────────────────────
+
+interface ElementBundle {
+  nodes: cytoscape.ElementDefinition[]
+  edges: cytoscape.ElementDefinition[]
 }
 
-// ─── Custom Node Renderer ─────────────────────────────────────────────────────
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const HuffmanNodeComponent = ({ data }: { data: any }) => {
-  const d = data as NodeData
-
-  if (d.isRoot) {
-    return (
-      <div style={{
-        width: NODE_W, height: NODE_H, borderRadius: '50%',
-        background: `radial-gradient(circle at 35% 35%, ${NAVY}, ${NAVY_DARK})`,
-        border: `3px solid ${AMBER}`,
-        boxShadow: `0 0 0 4px ${AMBER_LIGHT}, 0 6px 20px rgba(30,39,97,0.45)`,
-        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        cursor: 'grab', position: 'relative',
-      }}>
-        <Handle type="target" position={Position.Top} style={handleStyle} />
-        <div style={{ fontSize: 8, fontWeight: 700, color: AMBER, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>raíz</div>
-        <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{d.prob.toFixed(4)}</div>
-        <Handle type="source" position={Position.Bottom} style={handleStyle} />
-      </div>
-    )
-  }
-
-  if (d.isHighlighted) {
-    return (
-      <div style={{
-        width: NODE_W, height: NODE_H, borderRadius: d.isLeaf ? '14px' : '50%',
-        background: `linear-gradient(135deg, ${AMBER} 0%, #F97316 100%)`,
-        border: `3px solid #FB923C`,
-        boxShadow: `0 0 0 3px ${AMBER_LIGHT}, 0 6px 16px rgba(245,166,35,0.5)`,
-        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        cursor: 'grab', position: 'relative',
-      }}>
-        <Handle type="target" position={Position.Top} style={handleStyle} />
-        {d.char && <div style={{ fontSize: 22, fontWeight: 900, color: '#fff', lineHeight: 1 }}>{d.char}</div>}
-        <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.9)' }}>{d.prob.toFixed(4)}</div>
-        <Handle type="source" position={Position.Bottom} style={handleStyle} />
-      </div>
-    )
-  }
-
-  if (d.isLeaf) {
-    return (
-      <div style={{
-        width: NODE_W, height: NODE_H, borderRadius: '16px',
-        background: `linear-gradient(145deg, ${TEAL} 0%, ${TEAL_DARK} 100%)`,
-        border: `2px solid rgba(255,255,255,0.3)`,
-        boxShadow: `0 4px 14px rgba(0,194,168,0.4), inset 0 1px 0 rgba(255,255,255,0.2)`,
-        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        cursor: 'grab', position: 'relative',
-      }}>
-        <Handle type="target" position={Position.Top} style={handleStyle} />
-        <div style={{ fontSize: 24, fontWeight: 900, color: '#fff', lineHeight: 1, textShadow: '0 1px 3px rgba(0,0,0,0.2)' }}>{d.char}</div>
-        <div style={{ fontSize: 10, fontWeight: 600, color: TEAL_LIGHT, marginTop: 1 }}>{d.prob.toFixed(4)}</div>
-        <Handle type="source" position={Position.Bottom} style={handleStyle} />
-      </div>
-    )
-  }
-
-  return (
-    <div style={{
-      width: NODE_W, height: NODE_H, borderRadius: '50%',
-      background: `linear-gradient(145deg, ${PURPLE_LIGHT} 0%, #D6D3FF 100%)`,
-      border: `2.5px solid ${PURPLE}`,
-      boxShadow: `0 4px 12px rgba(108,99,255,0.25), inset 0 1px 0 rgba(255,255,255,0.6)`,
-      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      cursor: 'grab', position: 'relative',
-    }}>
-      <Handle type="target" position={Position.Top} style={handleStyle} />
-      <div style={{ fontSize: 13, fontWeight: 800, color: PURPLE_DARK }}>{d.prob.toFixed(4)}</div>
-      <Handle type="source" position={Position.Bottom} style={handleStyle} />
-    </div>
-  )
-}
-
-// ─── Custom Edge ──────────────────────────────────────────────────────────────
-
-interface HuffmanEdgeData extends Record<string, unknown> {
-  bitLabel: string
-  edgeColor: string
-}
-
-const HuffmanEdge = (props: EdgeProps) => {
-  const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data } = props
-  const edgeData = (data ?? {}) as HuffmanEdgeData
-  const color = edgeData.edgeColor ?? EDGE_ZERO
-  const label = edgeData.bitLabel ?? '0'
-
-  const [edgePath, labelX, labelY] = getBezierPath({
-    sourceX, sourceY, sourcePosition,
-    targetX, targetY, targetPosition,
-  })
-
-  return (
-    <>
-      <BaseEdge path={edgePath} style={{ stroke: color, strokeWidth: 2.5, strokeLinecap: 'round' }} />
-      <EdgeLabelRenderer>
-        <div
-          style={{
-            position: 'absolute',
-            transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
-            pointerEvents: 'none',
-            zIndex: 10,
-          }}
-          className="nodrag nopan"
-        >
-          <div style={{
-            background: color, color: '#fff', fontWeight: 800, fontSize: 11,
-            fontFamily: 'monospace', width: 22, height: 22, borderRadius: '50%',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            border: '2.5px solid #fff', boxShadow: `0 2px 6px rgba(0,0,0,0.25)`,
-          }}>
-            {label}
-          </div>
-        </div>
-      </EdgeLabelRenderer>
-    </>
-  )
-}
-
-const edgeTypes = { huffman: HuffmanEdge }
-const nodeTypes = { huffman: HuffmanNodeComponent }
-
-// ─── Build React Flow nodes + edges from manual layout ───────────────────────
-
-function buildFlowElements(
+function buildElements(
   visibleNodes: HuffmanNode[],
   highlightedIds: string[],
   rootId: string,
   swapped: boolean,
-): { nodes: Node[]; edges: Edge[] } {
-  if (visibleNodes.length === 0) return { nodes: [], edges: [] }
-
+  totalLen: number,
+): ElementBundle {
   const positions = computePositions(visibleNodes, rootId)
   const visibleIds = new Set(visibleNodes.map((n) => n.id))
+  const highlightSet = new Set(highlightedIds)
 
-  const flowNodes: Node[] = visibleNodes.map((n) => {
+  const nodes: cytoscape.ElementDefinition[] = visibleNodes.map((n) => {
+    const isLeaf = n.char !== null
+    const isRoot = n.id === rootId
+    // Probabilidad como fracción n/totalLen (p. ej. 8/8, 4/8), no decimal.
+    const numerador = Math.round(n.prob * totalLen)
+    const frac = `${numerador}/${totalLen}`
+    const label = isLeaf ? `${n.char}\n${frac}` : (isRoot ? `raíz\n${frac}` : frac)
+
+    const classes: string[] = []
+    if (isRoot) classes.push('root')
+    else if (isLeaf) classes.push('leaf')
+    if (highlightSet.has(n.id)) classes.push('highlight')
+
     const pos = positions.get(n.id) ?? { x: 0, y: 0 }
-    const nodeData: NodeData = {
-      char: n.char,
-      prob: n.prob,
-      isLeaf: n.char !== null,
-      isRoot: n.id === rootId,
-      isHighlighted: highlightedIds.includes(n.id),
-    }
     return {
-      id: n.id,
-      type: 'huffman',
+      group: 'nodes',
+      data: { id: n.id, label },
       position: { x: pos.x, y: pos.y },
-      data: nodeData,
+      classes: classes.join(' ') || undefined,
     }
   })
 
-  const flowEdges: Edge[] = []
+  const edges: cytoscape.ElementDefinition[] = []
   visibleNodes.forEach((n) => {
     const addEdge = (childId: string | null, isLeftChild: boolean) => {
       if (!childId || !visibleIds.has(childId)) return
-      // left child → '0' (or '1' if swapped); right child → '1' (or '0' if swapped)
-      const bit   = (isLeftChild !== swapped) ? '0' : '1'
-      const color = bit === '0' ? EDGE_ZERO : EDGE_ONE
-      flowEdges.push({
-        id: `e-${n.id}-${childId}`,
-        source: n.id,
-        target: childId,
-        type: 'huffman',
-        markerEnd: { type: MarkerType.ArrowClosed, color },
-        data: { bitLabel: bit, edgeColor: color } as HuffmanEdgeData,
+      // hijo izquierdo → '0' (o '1' si está invertido); derecho → al revés
+      const bit = (isLeftChild !== swapped) ? '0' : '1'
+      edges.push({
+        group: 'edges',
+        data: { id: `e-${n.id}-${childId}`, source: n.id, target: childId, bit },
+        classes: bit === '1' ? 'bit1' : undefined,
       })
     }
-    addEdge(n.left,  true)
+    addEdge(n.left, true)
     addEdge(n.right, false)
   })
 
-  return { nodes: flowNodes, edges: flowEdges }
+  return { nodes, edges }
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
+// ─── Componente ───────────────────────────────────────────────────────────────
 
 interface HuffmanTreeViewProps {
   allNodes: HuffmanNode[]
   visibleNodeIds: string[]
   highlightedIds?: string[]
   rootId: string
+  totalLen: number
   fitKey?: number
 }
 
@@ -310,24 +257,87 @@ export const HuffmanTreeView: React.FC<HuffmanTreeViewProps> = ({
   visibleNodeIds,
   highlightedIds = [],
   rootId,
+  totalLen,
   fitKey = 0,
 }) => {
   const [swapped, setSwapped] = useState(false)
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([])
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
+  const containerRef = useRef<HTMLDivElement>(null)
+  const cyRef = useRef<Core | null>(null)
 
   const visibleNodes = useMemo(
     () => allNodes.filter((n) => visibleNodeIds.includes(n.id)),
     [allNodes, visibleNodeIds],
   )
 
-  const applyLayout = useCallback(() => {
-    const { nodes: n, edges: e } = buildFlowElements(visibleNodes, highlightedIds, rootId, swapped)
-    setNodes(n)
-    setEdges(e)
-  }, [visibleNodes, highlightedIds, rootId, swapped, setNodes, setEdges])
+  // Firma estable: solo recrea elementos cuando cambia algo relevante.
+  const firma = useMemo(
+    () =>
+      JSON.stringify({
+        ids: visibleNodes.map((n) => n.id),
+        hl: [...highlightedIds].sort(),
+        rootId,
+        swapped,
+        totalLen,
+      }),
+    [visibleNodes, highlightedIds, rootId, swapped, totalLen],
+  )
 
-  useEffect(() => { applyLayout() }, [applyLayout])
+  // Instancia única de Cytoscape (se crea una vez por montaje del canvas).
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    const cy = cytoscape({
+      container,
+      style: huffmanStylesheet(),
+      minZoom: 0.2,
+      maxZoom: 2,
+      wheelSensitivity: 0.2,
+      boxSelectionEnabled: false,
+      autounselectify: true,
+    })
+    cyRef.current = cy
+
+    return () => {
+      cy.destroy()
+      cyRef.current = null
+    }
+  }, [])
+
+  // Sincroniza elementos + layout cuando cambia la firma.
+  useEffect(() => {
+    const cy = cyRef.current
+    if (!cy || cy.destroyed()) return
+
+    const { nodes, edges } = buildElements(visibleNodes, highlightedIds, rootId, swapped, totalLen)
+
+    cy.batch(() => {
+      cy.elements().remove()
+      cy.add(nodes)
+      cy.add(edges)
+    })
+
+    // `preset` respeta las posiciones calculadas a mano (izq=0, der=1).
+    cy.layout({ name: 'preset', padding: 24, animate: false }).run()
+    cy.resize()
+    cy.fit(undefined, 28)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firma, fitKey])
+
+  // Reajuste al redimensionar el contenedor.
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      const cy = cyRef.current
+      if (cy && !cy.destroyed()) {
+        cy.resize()
+        cy.fit(undefined, 28)
+      }
+    })
+    ro.observe(container)
+    return () => ro.disconnect()
+  }, [])
 
   if (visibleNodes.length === 0) {
     return (
@@ -340,7 +350,7 @@ export const HuffmanTreeView: React.FC<HuffmanTreeViewProps> = ({
 
   return (
     <Box>
-      {/* Legend + toggle */}
+      {/* Leyenda + toggle */}
       <Stack sx={{ flexDirection: 'row', gap: 1, mb: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
         <Chip size="small" label="Hoja"
           sx={{ bgcolor: TEAL, color: '#fff', fontWeight: 700, fontSize: 11 }} />
@@ -385,46 +395,17 @@ export const HuffmanTreeView: React.FC<HuffmanTreeViewProps> = ({
             borderColor: swapped ? AMBER : 'divider' }} />
       </Stack>
 
-      {/* React Flow canvas */}
+      {/* Lienzo de Cytoscape */}
       <Box sx={{
         height: 440,
         borderRadius: 3,
         overflow: 'hidden',
         border: '1.5px solid',
         borderColor: 'divider',
-        background: `linear-gradient(160deg, #EEF2FF 0%, #F0F9FF 50%, #F0FDF9 100%)`,
+        bgcolor: CANVAS_BG,
         boxShadow: 'inset 0 2px 8px rgba(30,39,97,0.06)',
       }}>
-        <ReactFlow
-          key={`${fitKey}-${swapped}`}
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          fitView
-          fitViewOptions={{ padding: 0.3 }}
-          proOptions={{ hideAttribution: true }}
-          nodesDraggable={true}
-          nodesConnectable={false}
-          elementsSelectable={true}
-          panOnScroll={true}
-          zoomOnScroll={true}
-          minZoom={0.2}
-          maxZoom={2}
-        >
-          <Background variant={BackgroundVariant.Dots} gap={24} size={1.2} color="#C7D2FE" />
-          <Controls
-            showInteractive={false}
-            style={{
-              background: '#fff',
-              border: '1px solid #E2E8F0',
-              borderRadius: 10,
-              boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-            }}
-          />
-        </ReactFlow>
+        <Box ref={containerRef} sx={{ width: '100%', height: '100%' }} />
       </Box>
     </Box>
   )

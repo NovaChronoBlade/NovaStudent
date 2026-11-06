@@ -7,3 +7,5 @@ graphify-out/
 CLAUDE.md
 .agents/
 .kiro/
+frontend/src-tauri/
+docs/

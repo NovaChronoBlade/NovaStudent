@@ -20,7 +20,6 @@ import { lightTheme, darkTheme } from './theme/theme'
 import { Dashboard } from './pages/Dashboard'
 import { SearchModule } from './pages/SearchModule'
 import { GraphModule } from './pages/grafos/GraphModule'
-// import { HuffmanPage } from './huffman/HuffmanPage'
 
 type ModuloActivo = 'dashboard' | 'busqueda' | 'grafos' | 'huffman'
 
@@ -151,10 +150,6 @@ function App() {
           )}
 
           {moduloActivo === 'grafos' && <GraphModule onVolverAlInicio={() => setModuloActivo('dashboard')} />}
-
-          {/* {moduloActivo === 'huffman' && (
-            <HuffmanPage onVolver={() => setModuloActivo('dashboard')} />
-          )} */}
         </Box>
 
         {/* Footer */}

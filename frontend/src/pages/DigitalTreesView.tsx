@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react'
+import React, { useState, useMemo, useEffect, useRef } from 'react'
 import {
   Box, Card, CardContent, Container, Grid, IconButton, Stack, Typography,
   Alert, Tooltip, Snackbar, type AlertColor, TextField, Button
@@ -8,12 +8,9 @@ import HelpOutlinedIcon from '@mui/icons-material/HelpOutlined'
 import SaveIcon from '@mui/icons-material/Save'
 import RestoreIcon from '@mui/icons-material/Restore'
 import AddIcon from '@mui/icons-material/Add'
+import cytoscape, { type Core, type ElementDefinition } from 'cytoscape'
 
 import { buildDigitalTree, buildRadixTree, type DigitalNode, type RadixNode } from '../algorithms/digitalTrees'
-import { ReactFlow, Background, BackgroundVariant, Controls, useNodesState, useEdgesState, type Node, type Edge, MarkerType, Handle, Position } from '@xyflow/react'
-// import dagre from '@dagrejs/dagre'
-import '@xyflow/react/dist/style.css'
-
 import { OperationsPanel } from '../components/busqueda/OperationsPanel'
 import { HelpDialog } from '../components/busqueda/HelpDialog'
 import type { PasoArbol, ConfigEstructura } from '../algorithms/types'
@@ -23,210 +20,278 @@ interface DigitalTreesViewProps {
   onVolver: () => void
 }
 
-const NODE_W = 75
-const NODE_H = 75
+const NODE_SIZE = 70
 
-// Layout for binary digital tree
-function buildDigitalLayout(allNodes: DigitalNode[], rootId: string | null, activeNodeId?: string | null, fase?: string): { nodes: Node[]; edges: Edge[] } {
-  if (!rootId || allNodes.length === 0) return { nodes: [], edges: [] }
+// Paleta de ramas por bit / cuadrante
+const EDGE_DIGITAL = ['#3B82F6', '#EC4899'] // 0, 1
+const EDGE_RADIX = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444'] // 00,01,10,11
+const RADIX_LABELS = ['00', '01', '10', '11']
 
-  const flowNodes: Node[] = []
-  const flowEdges: Edge[] = []
-  const nodesMap = new Map<string, DigitalNode>()
-  allNodes.forEach(n => nodesMap.set(n.id, n))
-
-  const xPositions = new Map<string, number>()
-  const yPositions = new Map<string, number>()
-  let currentX = 0
-  const X_SPACING = 100
-  const Y_SPACING = 120
-
-  function traverseInorder(nodeId: string | null, depth: number) {
-    if (!nodeId) return
-    const node = nodesMap.get(nodeId)!
-    traverseInorder(node.left, depth + 1)
-    
-    xPositions.set(nodeId, currentX)
-    yPositions.set(nodeId, depth * Y_SPACING)
-    currentX += X_SPACING
-    
-    traverseInorder(node.right, depth + 1)
-  }
-
-  traverseInorder(rootId, 0)
-
-  allNodes.forEach((n) => {
-    const isActive = n.id === activeNodeId
-    const isMatch = isActive && fase === 'coincidencia'
-    const isEliminado = isActive && fase === 'eliminado'
-    
-    const x = xPositions.get(n.id)!
-    const y = yPositions.get(n.id)!
-
-    flowNodes.push({
-      id: n.id,
-      position: { x, y },
-      data: { label: n.key.toString(), binaryStr: n.binaryStr, isRoot: n.id === rootId, isActive, isMatch, isEliminado, type: 'digital' },
-      type: 'customNode',
-    })
-
-    if (n.left) {
-      flowEdges.push({
-        id: `e-${n.id}-${n.left}`, source: n.id, target: n.left,
-        label: '0',
-        markerEnd: { type: MarkerType.ArrowClosed, color: '#3B82F6' },
-        style: { stroke: '#3B82F6', strokeWidth: 2, opacity: isActive ? 0.3 : 1 },
-        labelStyle: { fill: '#3B82F6', fontWeight: 800, fontSize: 14 },
-        labelBgStyle: { fill: '#fff', fillOpacity: 0.8 },
-      })
-    }
-    if (n.right) {
-      flowEdges.push({
-        id: `e-${n.id}-${n.right}`, source: n.id, target: n.right,
-        label: '1',
-        markerEnd: { type: MarkerType.ArrowClosed, color: '#EC4899' },
-        style: { stroke: '#EC4899', strokeWidth: 2, opacity: isActive ? 0.3 : 1 },
-        labelStyle: { fill: '#EC4899', fontWeight: 800, fontSize: 14 },
-        labelBgStyle: { fill: '#fff', fillOpacity: 0.8 },
-      })
-    }
-  })
-
-  return { nodes: flowNodes, edges: flowEdges }
+interface TreeElements {
+  elements: ElementDefinition[]
 }
 
-// Layout for radix tree
-function buildRadixLayout(allNodes: RadixNode[], rootId: string | null, activeNodeId?: string | null, fase?: string): { nodes: Node[]; edges: Edge[] } {
-  if (!rootId || allNodes.length === 0) return { nodes: [], edges: [] }
+// ── Layout del árbol digital binario (DFS in-order → izq=0, der=1) ───────────
+function buildDigitalElements(
+  allNodes: DigitalNode[],
+  rootId: string | null,
+  activeNodeId?: string | null,
+  fase?: string,
+): TreeElements {
+  if (!rootId || allNodes.length === 0) return { elements: [] }
 
-  const flowNodes: Node[] = []
-  const flowEdges: Edge[] = []
+  const nodesMap = new Map<string, DigitalNode>()
+  allNodes.forEach((n) => nodesMap.set(n.id, n))
+
+  const xPos = new Map<string, number>()
+  const yPos = new Map<string, number>()
+  let currentX = 0
+  const X_SPACING = 110
+  const Y_SPACING = 130
+
+  function inorder(nodeId: string | null, depth: number) {
+    if (!nodeId) return
+    const node = nodesMap.get(nodeId)!
+    inorder(node.left, depth + 1)
+    xPos.set(nodeId, currentX)
+    yPos.set(nodeId, depth * Y_SPACING)
+    currentX += X_SPACING
+    inorder(node.right, depth + 1)
+  }
+  inorder(rootId, 0)
+
+  const elements: ElementDefinition[] = []
+
+  allNodes.forEach((n) => {
+    const classes = nodeClasses(n.id === rootId, n.id === activeNodeId, fase)
+    elements.push({
+      group: 'nodes',
+      data: { id: n.id, label: `${n.key}`, bin: n.binaryStr },
+      position: { x: xPos.get(n.id)!, y: yPos.get(n.id)! },
+      classes,
+    })
+    if (n.left) elements.push(edge(n.id, n.left, '0', EDGE_DIGITAL[0]))
+    if (n.right) elements.push(edge(n.id, n.right, '1', EDGE_DIGITAL[1]))
+  })
+
+  return { elements }
+}
+
+// ── Layout del árbol radix-4 (cada nodo con hasta 4 hijos) ───────────────────
+function buildRadixElements(
+  allNodes: RadixNode[],
+  rootId: string | null,
+  activeNodeId?: string | null,
+  fase?: string,
+): TreeElements {
+  if (!rootId || allNodes.length === 0) return { elements: [] }
+
   const nodesMap = new Map<string, RadixNode>()
-  allNodes.forEach(n => nodesMap.set(n.id, n))
+  allNodes.forEach((n) => nodesMap.set(n.id, n))
 
-  const xPositions = new Map<string, number>()
-  const yPositions = new Map<string, number>()
-  const X_SPACING = 90
-  const Y_SPACING = 120
+  const xPos = new Map<string, number>()
+  const yPos = new Map<string, number>()
+  const X_SPACING = 95
+  const Y_SPACING = 130
 
   const widths = new Map<string, number>()
   function getWidth(id: string | null): number {
-    if (!id) return 1 // 1 slot for missing child to keep symmetry
+    if (!id) return 1
     const node = nodesMap.get(id)!
     let w = 0
     let hasRealChild = false
-    node.children.forEach(c => {
+    node.children.forEach((c) => {
       if (c) hasRealChild = true
       w += getWidth(c)
     })
-    if (!hasRealChild) w = 4 // If leaf, treat as 4 slots to balance future branches
+    if (!hasRealChild) w = 4
     widths.set(id, w)
     return w
   }
-
   getWidth(rootId)
 
   function assignPos(id: string | null, startX: number, depth: number) {
     if (!id) return
     const node = nodesMap.get(id)!
-    yPositions.set(id, depth * Y_SPACING)
-
-    let currentX = startX
+    yPos.set(id, depth * Y_SPACING)
+    let cx = startX
     const centers: number[] = []
-    node.children.forEach(c => {
+    node.children.forEach((c) => {
       const w = c ? widths.get(c)! : 1
       if (c) {
-        assignPos(c, currentX, depth + 1)
-        centers.push(xPositions.get(c)!)
+        assignPos(c, cx, depth + 1)
+        centers.push(xPos.get(c)!)
       } else {
-        centers.push(currentX + (w * X_SPACING) / 2)
+        centers.push(cx + (w * X_SPACING) / 2)
       }
-      currentX += w * X_SPACING
+      cx += w * X_SPACING
     })
-
-    // Parent is centered over its 4 logical quadrant slots
-    xPositions.set(id, (centers[0] + centers[3]) / 2)
+    xPos.set(id, (centers[0] + centers[3]) / 2)
   }
-
   assignPos(rootId, 0, 0)
 
-  const colors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444']
-  const labels = ['00', '01', '10', '11']
-
+  const elements: ElementDefinition[] = []
   allNodes.forEach((n) => {
-    const isActive = n.id === activeNodeId
-    const isMatch = isActive && fase === 'coincidencia'
-    const isEliminado = isActive && fase === 'eliminado'
-
-    const x = xPositions.get(n.id)!
-    const y = yPositions.get(n.id)!
-
-    flowNodes.push({
-      id: n.id,
-      position: { x, y },
-      data: { label: n.key.toString(), binaryStr: n.binaryStr, isRoot: n.id === rootId, isActive, isMatch, isEliminado, type: 'radix' },
-      type: 'customNode',
+    const classes = nodeClasses(n.id === rootId, n.id === activeNodeId, fase)
+    elements.push({
+      group: 'nodes',
+      data: { id: n.id, label: `${n.key}`, bin: n.binaryStr },
+      position: { x: xPos.get(n.id)!, y: yPos.get(n.id)! },
+      classes,
     })
-
     n.children.forEach((childId, idx) => {
-      if (childId) {
-        flowEdges.push({
-          id: `e-${n.id}-${childId}`, source: n.id, target: childId,
-          label: labels[idx],
-          markerEnd: { type: MarkerType.ArrowClosed, color: colors[idx] },
-          style: { stroke: colors[idx], strokeWidth: 2, opacity: isActive ? 0.3 : 1 },
-          labelStyle: { fill: colors[idx], fontWeight: 800, fontSize: 13 },
-          labelBgStyle: { fill: '#fff', fillOpacity: 0.8 },
-        })
-      }
+      if (childId) elements.push(edge(n.id, childId, RADIX_LABELS[idx], EDGE_RADIX[idx]))
     })
   })
 
-  return { nodes: flowNodes, edges: flowEdges }
+  return { elements }
 }
 
-const CustomNodeComponent = ({ data }: { data: any }) => {
-  let borderColor = data.isRoot ? '#F5A623' : '#1E2761'
-  let bgColor = data.isRoot ? '#1E2761' : '#fff'
-  let shadow = '0 4px 10px rgba(0,0,0,0.1)'
-  let textColor = data.isRoot ? '#fff' : '#1E2761'
+// Helpers de construcción de elementos
+function nodeClasses(isRoot: boolean, isActive: boolean, fase?: string): string {
+  const cls: string[] = []
+  if (isActive && fase === 'coincidencia') cls.push('match')
+  else if (isActive && fase === 'eliminado') cls.push('eliminado')
+  else if (isActive) cls.push('active')
+  else if (isRoot) cls.push('root')
+  return cls.join(' ')
+}
 
-  if (data.isMatch) {
-    borderColor = '#10B981' // Green
-    bgColor = '#D1FAE5'
-    shadow = '0 0 15px rgba(16, 185, 129, 0.8)'
-    textColor = '#065F46'
-  } else if (data.isEliminado) {
-    borderColor = '#EF4444' // Red
-    bgColor = '#FEE2E2'
-    shadow = '0 0 15px rgba(239, 68, 68, 0.8)'
-    textColor = '#991B1B'
-  } else if (data.isActive) {
-    borderColor = '#F5A623' // Yellow
-    bgColor = '#FFFBEB'
-    shadow = '0 0 15px rgba(245,166,35,0.8)'
-    textColor = '#B45309'
+function edge(source: string, target: string, label: string, color: string): ElementDefinition {
+  return {
+    group: 'edges',
+    data: { id: `e-${source}-${target}`, source, target, label, color },
   }
-
-  return (
-    <div style={{
-      width: NODE_W, height: NODE_H, borderRadius: '50%',
-      background: bgColor,
-      border: `4px solid ${borderColor}`,
-      boxShadow: shadow,
-      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      color: textColor,
-      transition: 'all 0.3s ease',
-      position: 'relative',
-    }}>
-      {!data.isRoot && <Handle type="target" position={Position.Top} style={{ visibility: 'hidden' }} />}
-      <div style={{ fontSize: 16, fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '80%' }} title={data.label}>{data.label}</div>
-      <div style={{ fontSize: 8, fontFamily: 'monospace', opacity: 0.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '80%' }} title={data.binaryStr}>{data.binaryStr}</div>
-      <Handle type="source" position={Position.Bottom} style={{ visibility: 'hidden' }} />
-    </div>
-  )
 }
-const nodeTypes = { customNode: CustomNodeComponent }
+
+// Hoja de estilos del árbol
+function treeStylesheet(): cytoscape.StylesheetJson {
+  return [
+    {
+      selector: 'node',
+      style: {
+        width: NODE_SIZE,
+        height: NODE_SIZE,
+        shape: 'ellipse',
+        'background-color': '#ffffff',
+        'border-color': '#1E2761',
+        'border-width': 4,
+        label: 'data(label)',
+        color: '#1E2761',
+        'font-size': 15,
+        'font-weight': 900,
+        'text-valign': 'center',
+        'text-halign': 'center',
+        'text-wrap': 'wrap',
+        'text-max-width': `${NODE_SIZE - 8}px`,
+      },
+    },
+    {
+      selector: 'node.root',
+      style: { 'background-color': '#1E2761', 'border-color': '#F5A623', color: '#ffffff' },
+    },
+    {
+      selector: 'node.active',
+      style: { 'background-color': '#FFFBEB', 'border-color': '#F5A623', color: '#B45309' },
+    },
+    {
+      selector: 'node.match',
+      style: { 'background-color': '#D1FAE5', 'border-color': '#10B981', color: '#065F46' },
+    },
+    {
+      selector: 'node.eliminado',
+      style: { 'background-color': '#FEE2E2', 'border-color': '#EF4444', color: '#991B1B' },
+    },
+    {
+      selector: 'edge',
+      style: {
+        width: 2.4,
+        'curve-style': 'straight',
+        'line-color': 'data(color)',
+        'target-arrow-color': 'data(color)',
+        'target-arrow-shape': 'triangle',
+        'arrow-scale': 1,
+        label: 'data(label)',
+        color: 'data(color)',
+        'font-size': 13,
+        'font-weight': 800,
+        'text-background-color': '#ffffff',
+        'text-background-opacity': 0.85,
+        'text-background-padding': '2px',
+        'text-background-shape': 'roundrectangle',
+      },
+    },
+  ]
+}
+
+// ── Lienzo de Cytoscape para los árboles ─────────────────────────────────────
+interface TreeCanvasProps {
+  elements: ElementDefinition[]
+}
+
+const TreeCanvas: React.FC<TreeCanvasProps> = ({ elements }) => {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const cyRef = useRef<Core | null>(null)
+
+  const firma = useMemo(
+    () =>
+      JSON.stringify(
+        elements.map((e) =>
+          e.group === 'nodes'
+            ? ['n', e.data.id, e.position?.x, e.position?.y, e.classes]
+            : ['e', e.data.id, e.data.label, e.data.color],
+        ),
+      ),
+    [elements],
+  )
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const cy = cytoscape({
+      container,
+      style: treeStylesheet(),
+      minZoom: 0.2,
+      maxZoom: 2,
+      wheelSensitivity: 0.2,
+      boxSelectionEnabled: false,
+      autounselectify: true,
+    })
+    cyRef.current = cy
+    return () => {
+      cy.destroy()
+      cyRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const cy = cyRef.current
+    if (!cy || cy.destroyed()) return
+    cy.batch(() => {
+      cy.elements().remove()
+      cy.add(elements)
+    })
+    cy.layout({ name: 'preset', padding: 24, animate: false }).run()
+    cy.resize()
+    cy.fit(undefined, 30)
+  }, [firma, elements])
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      const cy = cyRef.current
+      if (cy && !cy.destroyed()) {
+        cy.resize()
+        cy.fit(undefined, 30)
+      }
+    })
+    ro.observe(container)
+    return () => ro.disconnect()
+  }, [])
+
+  return <Box ref={containerRef} sx={{ width: '100%', height: '100%' }} />
+}
 
 export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolver }) => {
   const isDigital = tipo === 'arbol_digital'
@@ -235,13 +300,10 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
 
   const [keys, setKeys] = useState<string[]>([])
   const [inputValue, setInputValue] = useState('')
-  
+
   const [helpOpen, setHelpOpen] = useState(false)
   const [snackbar, setSnackbar] = useState<{ open: boolean; msg: string; sev: AlertColor }>({ open: false, msg: '', sev: 'info' })
   const [pasoActual, setPasoActual] = useState<PasoArbol | undefined>()
-
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([])
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
 
   const closeSnack = () => setSnackbar(s => ({ ...s, open: false }))
   const showSnack = (msg: string, sev: AlertColor = 'error') => setSnackbar({ open: true, msg, sev })
@@ -250,20 +312,22 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
     return isDigital ? buildDigitalTree(keys) : buildRadixTree(keys)
   }, [isDigital, keys])
 
-  const applyLayout = useCallback(() => {
-    let layout;
+  const elements = useMemo(() => {
     if (isDigital) {
-      layout = buildDigitalLayout(treeResult.allNodes as DigitalNode[], treeResult.rootId, pasoActual?.nodoActualId, pasoActual?.fase)
-    } else {
-      layout = buildRadixLayout(treeResult.allNodes as RadixNode[], treeResult.rootId, pasoActual?.nodoActualId, pasoActual?.fase)
+      return buildDigitalElements(
+        treeResult.allNodes as DigitalNode[],
+        treeResult.rootId,
+        pasoActual?.nodoActualId,
+        pasoActual?.fase,
+      ).elements
     }
-    setNodes(layout.nodes)
-    setEdges(layout.edges)
-  }, [treeResult, isDigital, setNodes, setEdges, pasoActual])
-
-  useEffect(() => {
-    applyLayout()
-  }, [applyLayout])
+    return buildRadixElements(
+      treeResult.allNodes as RadixNode[],
+      treeResult.rootId,
+      pasoActual?.nodoActualId,
+      pasoActual?.fase,
+    ).elements
+  }, [treeResult, isDigital, pasoActual])
 
   const handleInsertar = (e?: React.FormEvent) => {
     e?.preventDefault()
@@ -273,7 +337,7 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
       showSnack(`El valor "${clave}" ya existe en el árbol.`, 'warning')
       return
     }
-    
+
     setKeys([...keys, clave])
     setInputValue('')
     setPasoActual(undefined)
@@ -365,7 +429,7 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
                   <OperationsPanel
                     tipo={tipo}
                     config={dummyConfig}
-                    slots={keys as any}
+                    slots={keys as unknown as (number | null)[]}
                     onEliminarArray={handleEliminarArray}
                     onLimpiarTodo={handleLimpiarTodo}
                     onPasoChange={(p) => setPasoActual(p as PasoArbol | undefined)}
@@ -377,12 +441,9 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
 
           <Grid size={{ xs: 12, lg: 8 }}>
             <Card>
-              <Box sx={{ height: 600, bgcolor: '#F8FAFC', borderRadius: 1 }}>
-                {nodes.length > 0 ? (
-                  <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.2 }} proOptions={{ hideAttribution: true }}>
-                    <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
-                    <Controls showInteractive={false} />
-                  </ReactFlow>
+              <Box sx={{ height: 600, bgcolor: '#F8FAFC', borderRadius: 1, overflow: 'hidden' }}>
+                {elements.length > 0 ? (
+                  <TreeCanvas elements={elements} />
                 ) : (
                   <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Alert severity="info">Ingresa al menos un valor para visualizar el árbol.</Alert>
@@ -401,4 +462,3 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
     </>
   )
 }
-

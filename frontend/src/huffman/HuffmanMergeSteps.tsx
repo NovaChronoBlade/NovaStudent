@@ -74,7 +74,7 @@ export const HuffmanMergeSteps: React.FC<HuffmanMergeStepsProps> = ({
                 color: isActive ? 'warning.dark' : 'text.secondary',
               }}
             >
-              Paso {i + 1}: combinar los dos de menor frecuencia
+              Paso {i + 1}: unir los dos últimos de la lista (menor probabilidad) — el último va primero
             </Typography>
 
             <TableContainer

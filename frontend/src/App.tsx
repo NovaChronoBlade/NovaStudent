@@ -167,7 +167,7 @@ function App() {
           }}
         >
           <Typography variant="caption" color="text.secondary">
-            NovaStudent Pro © 2026 — Algoritmos y Estructuras de Datos. Desarrollado con Electron, React & TypeScript.
+            NovaStudent Pro © 2026 — Algoritmos y Estructuras de Datos. Desarrollado con Tauri, React & TypeScript.
           </Typography>
         </Box>
 

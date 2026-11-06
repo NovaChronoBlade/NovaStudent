@@ -137,13 +137,44 @@ const BarraDO: React.FC<{
         const claveAUsar = c !== undefined ? c : clave;
         if (!estado) return
         limpiarAnim()
+        // Las operaciones de búsqueda/eliminación anteriores dejan de ser válidas
+        // una vez que cambia la estructura.
+        setFramesBusqueda([])
+        setFramesEliminacion([])
         const res = insertarDinamica(estado, claveAUsar.trim())
-        setEstado(res.nuevoEstado)
-        setEstadoVisual(null)
-        setMensaje(res.mensaje)
-        if (res.mensaje.tipo === 'success' || res.mensaje.tipo === 'info' || res.mensaje.tipo === 'warning') {
-          setClave('')
+
+        // Errores / avisos sin cambio de estado: no hay nada que animar.
+        if (res.col === -1 && !res.expandio) {
+          setEstado(res.nuevoEstado)
+          setEstadoVisual(null)
+          setMensaje(res.mensaje)
+          return
+        }
+
+        setClave('')
+
+        if (res.expandio && res.estadoIntermedio) {
+          // Paso 1: mostrar la inserción en la estructura AÚN sin expandir.
+          setEstadoVisual(res.estadoIntermedio)
           setColActiva(res.col)
+          setMensaje({
+            texto: `H(${claveAUsar.trim()}) → Cubeta ${res.col}. Clave insertada. D.O. ≥ 75%: se expandirá...`,
+            tipo: 'success',
+          })
+          // El estado lógico ya es el final (expandido); solo la vista va atrasada.
+          setEstado(res.nuevoEstado)
+          // Paso 2: tras una pausa, mostrar la expansión (estado final).
+          animRef.current.push(setTimeout(() => {
+            setEstadoVisual(null)
+            setColActiva(-1)
+            setMensaje(res.mensaje)
+          }, 2000))
+        } else {
+          // Sin expansión: inserción directa.
+          setEstado(res.nuevoEstado)
+          setEstadoVisual(null)
+          setColActiva(res.col)
+          setMensaje(res.mensaje)
         }
       }
 
@@ -188,26 +219,43 @@ const BarraDO: React.FC<{
             estadoSnapshot: estadoConClave,
           })
           setMensaje({ texto: `Clave "${claveAUsar}" no encontrada`, tipo: 'danger' })
-        } else {
-          frames.push({
-            resaltados: { [`do-${res.col}`]: 'comparando' },
-            mensaje: { texto: `Paso 1: Localizando columna ${res.col + 1} para clave "${claveAUsar}"...`, tipo: 'info' },
-            estadoSnapshot: estadoConClave,
-          })
-          frames.push({
-            resaltados: { [`do-${res.col}`]: 'eliminando' },
-            mensaje: { texto: `Clave "${claveAUsar}" localizada en columna ${res.col + 1}. Marcando para eliminar...`, tipo: 'warning' },
-            estadoSnapshot: estadoConClave,
-          })
-          
-          const remRes = eliminarDinamica(estado, claveAUsar)
+          setFramesEliminacion(frames)
+          return
+        }
+
+        const remRes = eliminarDinamica(estado, claveAUsar)
+
+        // Paso 1: localizar la columna (clave aún presente).
+        frames.push({
+          resaltados: { [`do-${res.col}`]: 'comparando' },
+          mensaje: { texto: `Paso 1: Localizando columna ${res.col + 1} para clave "${claveAUsar}"...`, tipo: 'info' },
+          estadoSnapshot: estadoConClave,
+        })
+        // Paso 2: marcar para eliminar (clave aún presente, resaltada).
+        frames.push({
+          resaltados: { [`do-${res.col}`]: 'eliminando' },
+          mensaje: { texto: `Clave "${claveAUsar}" localizada en columna ${res.col + 1}. Marcando para eliminar...`, tipo: 'warning' },
+          estadoSnapshot: estadoConClave,
+        })
+        // Paso 3: la clave ya fue eliminada (estructura AÚN sin contraer).
+        frames.push({
+          resaltados: {},
+          mensaje: { texto: `✓ Clave "${claveAUsar}" eliminada de la columna ${res.col + 1}`, tipo: 'success' },
+          estadoSnapshot: remRes.estadoIntermedio ?? remRes.nuevoEstado,
+        })
+        // Paso 4 (solo si corresponde): contracción de la estructura.
+        if (remRes.redujo) {
           frames.push({
             resaltados: {},
-            mensaje: { texto: `✓ Clave "${claveAUsar}" eliminada correctamente`, tipo: 'success' },
+            mensaje: {
+              texto: `D.O. < 112% → Contracción: ${remRes.prevCubetas} → ${remRes.nuevoEstado.config.cubetas} cubetas`,
+              tipo: 'info',
+            },
             estadoSnapshot: remRes.nuevoEstado,
           })
-          setEstado(remRes.nuevoEstado)
         }
+
+        setEstado(remRes.nuevoEstado)
         setFramesEliminacion(frames)
       }
 
@@ -271,11 +319,15 @@ const BarraDO: React.FC<{
                   onInsertar={(val) => { setClave(String(val).padStart(estado?.config.digitosClave || 3, '0')); setTimeout(() => insertar(String(val)), 0) }}
                   onLlenarAleatorio={() => {
                     if (estado) {
+                      limpiarAnim()
                       const libres = estado.config.cubetas * estado.config.registros - estado.matriz.flat().filter(Boolean).length;
                       for (let i=0; i<Math.min(libres, 20); i++) {
                         const r = Math.floor(Math.random() * Math.pow(10, estado.config.digitosClave)).toString().padStart(estado.config.digitosClave, '0');
                         insertar(r);
                       }
+                      // El llenado masivo no anima: mostrar siempre el estado final.
+                      setEstadoVisual(null)
+                      setColActiva(-1)
                     }
                   }}
                 />
@@ -304,6 +356,9 @@ const BarraDO: React.FC<{
                     }
                   }}
                   onLimpiarAnimacion={() => {
+                    limpiarAnim()
+                    setFramesBusqueda([])
+                    setFramesEliminacion([])
                     setEstadoVisual(null)
                     setColActiva(-1)
                   }}

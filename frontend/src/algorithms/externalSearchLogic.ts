@@ -484,6 +484,13 @@ export interface ResultadoOperacionDin {
   expandio: boolean
   redujo: boolean
   prevCubetas?: number
+  /**
+   * Estado tras aplicar la operación (insertar/eliminar) PERO antes de
+   * expandir o reducir la estructura. Permite animar primero la operación y
+   * luego la reestructuración como pasos separados. Si no hubo
+   * expansión/reducción, coincide con `nuevoEstado`.
+   */
+  estadoIntermedio?: EstadoDinamica
 }
 
 export interface ResultadoBuscarDin {
@@ -614,6 +621,9 @@ export function insertarDinamica(estado: EstadoDinamica, clave: string): Resulta
   let nuevoEstado: EstadoDinamica = { ...estado, matriz: nuevaMatriz, colisiones: nuevasColisiones, ordenInsert: nuevoOrden }
   const { porcExp } = dinDO(nuevoEstado)
 
+  // Snapshot tras la inserción, antes de cualquier expansión.
+  const estadoIntermedio = nuevoEstado
+
   if (porcExp >= 0.75) {
     // Expandir
     const prevCubetas = nuevoEstado.config.cubetas
@@ -636,6 +646,7 @@ export function insertarDinamica(estado: EstadoDinamica, clave: string): Resulta
       nuevoEstado,
       mensaje: { texto: `H(${clave}) = ${res.col} → Clave insertada. D.O. ≥ 75% → Expansión: ${prevCubetas} → ${nuevasCubetas} cubetas`, tipo: 'info' },
       col: res.col, row: res.row, colision: res.colision, colIdx: res.colIdx, expandio: true, redujo: false, prevCubetas,
+      estadoIntermedio,
     }
   }
 
@@ -643,6 +654,7 @@ export function insertarDinamica(estado: EstadoDinamica, clave: string): Resulta
     nuevoEstado,
     mensaje: { texto: `H(${clave}) = ${clave} mod ${estado.config.cubetas} = ${res.col} → Cubeta ${res.col}${res.colision ? ` — ¡Colisión! Desbordamiento #${res.colIdx + 1}` : ''}`, tipo: res.colision ? 'warning' : 'success' },
     col: res.col, row: res.row, colision: res.colision, colIdx: res.colIdx, expandio: false, redujo: false,
+    estadoIntermedio,
   }
 }
 
@@ -702,6 +714,9 @@ export function eliminarDinamica(estado: EstadoDinamica, clave: string): Resulta
   const { porcRed } = dinDO(nuevoEstado)
   const ub = foundRow !== -1 ? `Fila ${foundRow + 1}` : `Colisión #${foundColrow + 1}`
 
+  // Snapshot tras la eliminación, antes de cualquier reducción.
+  const estadoIntermedio = nuevoEstado
+
   if (porcRed * 100 < 112 && nuevoEstado.config.cubetas > 2) {
     const prevCubetas = nuevoEstado.config.cubetas
     let nuevasCubetas: number
@@ -725,6 +740,7 @@ export function eliminarDinamica(estado: EstadoDinamica, clave: string): Resulta
         nuevoEstado,
         mensaje: { texto: `Clave "${clave}" eliminada de Cubeta ${col}, ${ub}. D.O. < 112% → Reducción: ${prevCubetas} → ${nuevasCubetas} cubetas`, tipo: 'info' },
         col, row: foundRow, colision: foundRow === -1, colIdx: foundColrow, expandio: false, redujo: true, prevCubetas,
+        estadoIntermedio,
       }
     }
   }
@@ -733,6 +749,7 @@ export function eliminarDinamica(estado: EstadoDinamica, clave: string): Resulta
     nuevoEstado,
     mensaje: { texto: `Clave "${clave}" eliminada de Cubeta ${col}, ${ub}. D.O. Red = ${(porcRed * 100).toFixed(1)}%`, tipo: 'success' },
     col, row: foundRow, colision: foundRow === -1, colIdx: foundColrow, expandio: false, redujo: false,
+    estadoIntermedio,
   }
 }
 

@@ -5,15 +5,15 @@ import {
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import HelpOutlinedIcon from '@mui/icons-material/HelpOutlined'
-import SaveIcon from '@mui/icons-material/Save'
-import RestoreIcon from '@mui/icons-material/Restore'
 import AddIcon from '@mui/icons-material/Add'
 import cytoscape, { type Core, type ElementDefinition } from 'cytoscape'
 
 import { buildDigitalTree, buildRadixTree, type DigitalNode, type RadixNode } from '../algorithms/digitalTrees'
 import { OperationsPanel } from '../components/busqueda/OperationsPanel'
 import { HelpDialog } from '../components/busqueda/HelpDialog'
+import { GuardarCargarButtons } from '../components/shared/GuardarCargarButtons'
 import type { PasoArbol, ConfigEstructura } from '../algorithms/types'
+import type { ArchivoBusqueda } from '../algorithms/persistencia'
 
 interface DigitalTreesViewProps {
   tipo: 'arbol_digital' | 'arbol_residuo'
@@ -355,19 +355,15 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
     showSnack('Se ha limpiado el árbol.', 'success')
   }
 
-  const guardar = () => {
-    localStorage.setItem(`novastudent_${tipo}`, JSON.stringify({ keys }))
-    showSnack('Estado guardado.', 'success')
+  // Carga desde archivo .json (puede venir de arbol_digital o arbol_residuo).
+  // Reconstruye el árbol con la misma lista de claves ASCII.
+  const handleCargarArchivo = (archivo: ArchivoBusqueda) => {
+    const claves = Array.from(new Set(archivo.claves.map(c => String(c)).filter(c => c.length > 0)))
+    setKeys(claves)
+    setPasoActual(undefined)
   }
 
-  const recuperar = () => {
-    const raw = localStorage.getItem(`novastudent_${tipo}`)
-    if (!raw) { showSnack('No hay estado guardado.', 'warning'); return }
-    const { keys: sl } = JSON.parse(raw)
-    setKeys(sl || [])
-    setPasoActual(undefined)
-    showSnack('Estado recuperado.', 'success')
-  }
+  const mostrarMensaje = (msg: string, sev: 'success' | 'warning' | 'error') => showSnack(msg, sev)
 
   // Dummy config for OperationsPanel to avoid errors since it expects one.
   const dummyConfig: ConfigEstructura = { n: keys.length, longitud: 0 }
@@ -381,8 +377,13 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
         </Stack>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <Tooltip title="Ayuda contextual"><IconButton size="small" onClick={() => setHelpOpen(true)}><HelpOutlinedIcon sx={{ fontSize: 20 }} /></IconButton></Tooltip>
-          <Tooltip title="Guardar estado"><IconButton size="small" onClick={guardar}><SaveIcon sx={{ fontSize: 20 }} /></IconButton></Tooltip>
-          <Tooltip title="Recuperar estado guardado"><IconButton size="small" onClick={recuperar}><RestoreIcon sx={{ fontSize: 20 }} /></IconButton></Tooltip>
+          <GuardarCargarButtons
+            tipo={tipo}
+            claves={keys}
+            guardarDeshabilitado={keys.length === 0}
+            onCargar={handleCargarArchivo}
+            onMensaje={mostrarMensaje}
+          />
         </Stack>
       </Box>
 

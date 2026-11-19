@@ -20,15 +20,15 @@ import {
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import HelpOutlinedIcon from '@mui/icons-material/HelpOutlined'
-import SaveIcon from '@mui/icons-material/Save'
-import RestoreIcon from '@mui/icons-material/Restore'
 import { ConfigForm } from '../components/busqueda/ConfigForm'
 import { InsertForm } from '../components/busqueda/InsertForm'
 import { ArrayVisualizer } from '../components/busqueda/ArrayVisualizer'
 import { OperationsPanel } from '../components/busqueda/OperationsPanel'
 import { HelpDialog } from '../components/busqueda/HelpDialog'
 import { NotificationBanner } from '../components/shared/NotificationBanner'
+import { GuardarCargarButtons } from '../components/shared/GuardarCargarButtons'
 import type { ConfigEstructura, EtapaVista, PasoSecuencial, PasoBinaria, TemaAlgoritmo } from '../algorithms/types'
+import type { ArchivoBusqueda } from '../algorithms/persistencia'
 import {
   insertarOrdenado,
   eliminarDelArreglo,
@@ -159,23 +159,32 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
     showSnack('Se ha limpiado toda la estructura.', 'success')
   }
 
-  // Persistencia local simple
-  const storageKey = `novastudent_${tipo}`
-  const guardar = () => {
-    if (!config) return
-    localStorage.setItem(storageKey, JSON.stringify({ config, slots }))
-    showSnack('Estado guardado.', 'success')
-  }
-  const recuperar = () => {
-    const raw = localStorage.getItem(storageKey)
-    if (!raw) { showSnack('No hay estado guardado para este módulo.', 'warning'); return }
-    const { config: cfg, slots: sl } = JSON.parse(raw)
+  // Carga desde archivo .json (puede venir de secuencial, binaria o hashing).
+  // Reconstruye la estructura reinsertando las claves de forma ordenada.
+  const handleCargarArchivo = (archivo: ArchivoBusqueda) => {
+    const claves = archivo.claves.map(c => Number(c)).filter(c => Number.isFinite(c))
+
+    // Config: reutiliza la del archivo si la trae; si no, deriva una válida.
+    const longitud = archivo.config?.longitud
+      ?? (claves.length ? Math.max(1, Math.max(...claves).toString().length) : 2)
+    const n = Math.max(archivo.config?.n ?? 0, claves.length, 1)
+    const cfg: ConfigEstructura = { ...archivo.config, n, longitud }
+
+    // Ordena e inserta respetando la capacidad n.
+    let nuevosSlots: (number | null)[] = Array(n).fill(null)
+    const unicas = Array.from(new Set(claves)).slice(0, n)
+    for (const v of unicas) {
+      nuevosSlots = insertarOrdenado(nuevosSlots, v)
+    }
+
     setConfig(cfg)
-    setSlots(sl)
+    setSlots(nuevosSlots)
     setEtapa('estructura')
     setPasoActual(undefined)
-    showSnack('Estado recuperado.', 'success')
+    checkAdvertencias(nuevosSlots)
   }
+
+  const mostrarMensaje = (msg: string, sev: 'success' | 'warning' | 'error') => showSnack(msg, sev)
 
   const valoresExistentes = useMemo(
     () => slots.filter((v): v is number => v !== null),
@@ -247,12 +256,14 @@ export const ArraySearchView: React.FC<ArraySearchViewProps> = ({ tipo, onVolver
               <HelpOutlinedIcon sx={{ fontSize: 20 }} />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Guardar estado">
-            <IconButton size="small" onClick={guardar}><SaveIcon sx={{ fontSize: 20 }} /></IconButton>
-          </Tooltip>
-          <Tooltip title="Recuperar estado guardado">
-            <IconButton size="small" onClick={recuperar}><RestoreIcon sx={{ fontSize: 20 }} /></IconButton>
-          </Tooltip>
+          <GuardarCargarButtons
+            tipo={tipo}
+            claves={valoresExistentes}
+            config={config ?? undefined}
+            guardarDeshabilitado={valoresExistentes.length === 0}
+            onCargar={handleCargarArchivo}
+            onMensaje={mostrarMensaje}
+          />
         </Stack>
       </Box>
 

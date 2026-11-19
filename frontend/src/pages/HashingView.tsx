@@ -19,8 +19,6 @@ import {
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import HelpOutlinedIcon from '@mui/icons-material/HelpOutlined'
-import SaveIcon from '@mui/icons-material/Save'
-import RestoreIcon from '@mui/icons-material/Restore'
 import { ConfigForm } from '../components/busqueda/ConfigForm'
 import { InsertForm } from '../components/busqueda/InsertForm'
 import { HashTableVisualizer } from '../components/busqueda/HashTableVisualizer'
@@ -28,7 +26,9 @@ import { CollisionDialog } from '../components/busqueda/CollisionDialog'
 import { OperationsPanel } from '../components/busqueda/OperationsPanel'
 import { HelpDialog } from '../components/busqueda/HelpDialog'
 import { NotificationBanner } from '../components/shared/NotificationBanner'
+import { GuardarCargarButtons } from '../components/shared/GuardarCargarButtons'
 import type { ConfigEstructura, EtapaVista, PasoHash, PasoColision } from '../algorithms/types'
+import type { ArchivoBusqueda } from '../algorithms/persistencia'
 import {
   tablaVacia,
   insertarEnTabla,
@@ -161,22 +161,39 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
     setColisionData(d => ({ ...d, open: false }))
   }
 
-  // Persistencia local
-  const storageKey = 'novastudent_hashing'
-  const guardar = () => {
-    if (!config) return
-    localStorage.setItem(storageKey, JSON.stringify({ config, tabla }))
-    showSnack('Estado guardado.', 'success')
-  }
-  const recuperar = () => {
-    const raw = localStorage.getItem(storageKey)
-    if (!raw) { showSnack('No hay estado guardado para hashing.', 'warning'); return }
-    const { config: cfg, tabla: t } = JSON.parse(raw)
+  // Claves actuales (aplanadas desde la tabla) para guardar en archivo .json
+  const clavesActuales = useMemo(() => tabla.flat(), [tabla])
+
+  // Carga desde archivo .json (puede venir de hashing, secuencial o binaria).
+  // Reconstruye la tabla hash reinsertando las claves con la función/resolución
+  // de colisiones: la guardada si viene de hashing, o la actual en caso contrario.
+  const handleCargarArchivo = (archivo: ArchivoBusqueda) => {
+    const claves = archivo.claves.map(c => Number(c)).filter(c => Number.isFinite(c))
+
+    const longitud = archivo.config?.longitud
+      ?? (claves.length ? Math.max(1, Math.max(...claves).toString().length) : 2)
+    const n = Math.max(archivo.config?.n ?? 0, claves.length, 1)
+    // La función hash y el resolutor solo son fiables si el origen es hashing.
+    const funcionHash = (archivo.tipoOrigen === 'hashing' ? archivo.config?.funcionHash : config?.funcionHash) || 'mod'
+    const resolutor = (archivo.tipoOrigen === 'hashing' ? archivo.config?.resolutor : config?.resolutor) || 'anidados'
+    const cfg: ConfigEstructura = { n, longitud, funcionHash, resolutor }
+
+    let t = tablaVacia(n)
+    const unicas = Array.from(new Set(claves))
+    for (const v of unicas) {
+      if (resolutor !== 'anidados' && t.reduce((a, c) => a + c.length, 0) >= n) break
+      if (!valorExisteEnTabla(t, v)) {
+        t = insertarEnTabla(t, v, funcionHash, resolutor, longitud)
+      }
+    }
+
     setConfig(cfg)
     setTabla(t)
     setEtapa('estructura')
-    showSnack('Estado recuperado.', 'success')
+    setPasoHash(undefined)
   }
+
+  const mostrarMensaje = (msg: string, sev: 'success' | 'warning' | 'error') => showSnack(msg, sev)
 
   // Stats
   const totalValores = useMemo(() => tabla.reduce((acc, c) => acc + c.length, 0), [tabla])
@@ -260,12 +277,14 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
           <Tooltip title="Ayuda">
             <IconButton size="small" onClick={() => setHelpOpen(true)}><HelpOutlinedIcon sx={{ fontSize: 20 }} /></IconButton>
           </Tooltip>
-          <Tooltip title="Guardar">
-            <IconButton size="small" onClick={guardar}><SaveIcon sx={{ fontSize: 20 }} /></IconButton>
-          </Tooltip>
-          <Tooltip title="Recuperar">
-            <IconButton size="small" onClick={recuperar}><RestoreIcon sx={{ fontSize: 20 }} /></IconButton>
-          </Tooltip>
+          <GuardarCargarButtons
+            tipo="hashing"
+            claves={clavesActuales}
+            config={config ?? undefined}
+            guardarDeshabilitado={clavesActuales.length === 0}
+            onCargar={handleCargarArchivo}
+            onMensaje={mostrarMensaje}
+          />
         </Stack>
       </Box>
 

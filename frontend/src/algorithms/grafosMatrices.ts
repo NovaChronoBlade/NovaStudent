@@ -163,7 +163,7 @@ export type ModoPeso = 'distancias' | 'circuitos' | 'circuitosFundamentales' | '
 
 export const DESCRIPCION_PESO: Record<ModoPeso, string> = {
   distancias:
-    'Calcula Floyd, la tabla de caminos mínimos y las propiedades métricas (diámetro, radio, centro/bicentro, mediana y cintura).',
+    'Calcula caminos mínimos, diámetro, radio, centro, mediana y cintura. Los vértices inalcanzables tienen distancia infinita.',
   circuitos: 'Enumera los circuitos simples del grafo y construye la matriz binaria de circuitos por arista.',
   circuitosFundamentales:
     'Obtiene un árbol de expansión (Kruskal), sus cuerdas, la nulidad y genera la matriz de circuitos fundamentales.',
@@ -268,7 +268,7 @@ function enumerarCircuitosSimples(g: GrafoPeso): string[][] {
       ;(adj.get(u) ?? []).forEach((paso) => {
         const e = paso.edge
         if (usadas.has(e.etiqueta)) return
-        if (paso.to === inicio && pathE.length > 1) {
+        if (paso.to === inicio && pathE.length >= (g.dirigido ? 1 : 2)) {
           const labels = pathE.concat([e.etiqueta])
           const k = circuitoCanonico(labels, g.dirigido)
           if (!porCanon.has(k)) porCanon.set(k, labels.slice())
@@ -456,30 +456,21 @@ function modoDistancias(g: GrafoPeso): SalidaMatriz {
   const ecc: number[] = []
   for (let i = 0; i < n; i += 1) {
     let sum = 0
-    let mx = -1
-    for (let j = 0; j < n; j += 1) {
-      if (i === j) continue
-      const v = dist[i][j]
-      if (Number.isFinite(v)) {
-        sum += v
-        if (v > mx) mx = v
-      }
+    let mx = 0
+    for (const distancia of dist[i]) {
+      sum += distancia
+      mx = Math.max(mx, distancia)
     }
     totals[i] = sum
-    ecc[i] = mx < 0 ? INF : mx
+    ecc[i] = mx
   }
 
-  const eccFinitas = ecc.filter(Number.isFinite)
-  const diametro = eccFinitas.length ? Math.max(...eccFinitas) : INF
-  const radio = eccFinitas.length ? Math.min(...eccFinitas) : INF
-  const centro: number[] = []
-  ecc.forEach((v, i) => {
-    if (v === radio) centro.push(i)
-  })
-  let medianaIdx = 0
-  for (let i = 1; i < totals.length; i += 1) if (totals[i] < totals[medianaIdx]) medianaIdx = i
+  const diametro = Math.max(...ecc)
+  const radio = Math.min(...ecc)
+  const centro = ids.filter((_, i) => Number.isFinite(radio) && ecc[i] === radio)
+  const sumaMinima = Math.min(...totals)
+  const mediana = ids.filter((_, i) => Number.isFinite(sumaMinima) && totals[i] === sumaMinima)
   const cintura = longitudCircuitoMasCorto(g)
-  const centroLabel = centro.length === 2 ? 'Bicentro' : 'Centro'
 
   // Tabla: distancia + camino mínimo por cada par (i -> j).
   const columnas = ids.map((id) => `→ ${id}`)
@@ -497,8 +488,8 @@ function modoDistancias(g: GrafoPeso): SalidaMatriz {
   const resumen = [
     `Diámetro: ${fmtInf(diametro)}`,
     `Radio: ${fmtInf(radio)}`,
-    `${centroLabel}: {${centro.map((i) => ids[i]).join(', ')}}`,
-    `Mediana: ${ids[medianaIdx] ?? '—'}`,
+    'Centro: ' + (centro.length ? '{' + centro.join(', ') + '}' : 'indefinido'),
+    'Mediana: ' + (mediana.length ? '{' + mediana.join(', ') + '}' : 'indefinida'),
     `Cintura: ${cintura === null ? 'no existe circuito' : `${cintura} aristas`}`,
   ]
 
@@ -512,7 +503,7 @@ function modoDistancias(g: GrafoPeso): SalidaMatriz {
   return {
     resumen,
     matrices: [matrizDist],
-    resaltarVertices: centro.map((i) => ids[i]),
+    resaltarVertices: centro,
   }
 }
 
@@ -585,10 +576,11 @@ function modoCortesFundamentales(g: GrafoPeso): SalidaMatriz {
   }
 }
 
-/** Punto de entrada para los modos con peso. Valida conectividad primero. */
 export function calcularMatrizPeso(g: GrafoPeso, modo: ModoPeso): SalidaMatriz {
-  if (!g.vertices.length || !g.aristas.length) throw new Error('Ingrese vértices y aristas para operar.')
-  if (!esConexo(g.vertices, g.aristas)) throw new Error('El grafo debe ser conexo para esta operación.')
+  if (!g.vertices.length) throw new Error('Ingrese al menos un vértice.')
+  if (modo !== 'distancias' && modo !== 'circuitos' && g.dirigido) {
+    throw new Error('Este modo requiere un grafo no dirigido. Cambie la dirección del grafo o elija otro modo.')
+  }
   switch (modo) {
     case 'distancias':
       return modoDistancias(g)
@@ -613,7 +605,7 @@ export type ModoSimple = 'incidencia' | 'adyacencia'
 export const DESCRIPCION_SIMPLE: Record<ModoSimple, string> = {
   incidencia: 'Relaciona vértices (filas) contra aristas (columnas). En grafos dirigidos usa +1 (sale) y −1 (entra).',
   adyacencia:
-    'Genera la matriz de adyacencia de vértices y la matriz de adyacencia de aristas. En dirigidos ±1 indica reciprocidad.',
+    'Genera la matriz de adyacencia de vértices y la matriz de adyacencia de aristas. La matriz de vértices usa filas como origen y columnas como destino. La matriz dirigida de aristas usa signos según la incidencia compartida.',
 }
 
 /** Signo de incidencia de la arista sobre el vértice (solo dirigido): +1 sale, −1 entra, 0 no incide. */
@@ -623,7 +615,7 @@ function signoIncidencia(e: AristaSimple, v: string): number {
   return 0
 }
 
-/** Codifica reciprocidad en una sola celda (convención del simulador). */
+/** Codifica los signos de incidencia compartidos entre aristas. */
 function codificarSigno(tienePos: boolean, tieneNeg: boolean): string {
   if (tienePos && tieneNeg) return '±1'
   if (tienePos) return '1'
@@ -653,9 +645,7 @@ function matrizAdyacenciaVertices(g: GrafoSimple): MatrizResultado {
         const k = claveUnd(a, b)
         return g.aristas.some((e) => claveUnd(e.inicio, e.fin) === k) ? '1' : '0'
       }
-      const hasOut = g.aristas.some((e) => e.inicio === a && e.fin === b)
-      const hasIn = g.aristas.some((e) => e.inicio === b && e.fin === a)
-      return codificarSigno(hasOut, hasIn)
+      return g.aristas.some((e) => e.inicio === a && e.fin === b) ? '1' : '0'
     }),
   )
   return { titulo: 'Matriz de adyacencia de vértices', filas, columnas: filas, celdas }
@@ -685,19 +675,17 @@ function matrizAdyacenciaAristas(g: GrafoSimple): MatrizResultado {
       return codificarSigno(pos, neg)
     }),
   )
-  return { titulo: 'Matriz de adyacencia de aristas', filas: labels, columnas: labels, celdas }
+  return { titulo: g.dirigido ? 'Matriz con signos de incidencia compartida' : 'Matriz de adyacencia de aristas', filas: labels, columnas: labels, celdas }
 }
 
-/** Punto de entrada para los modos sin peso. Valida conectividad primero. */
 export function calcularMatrizSimple(g: GrafoSimple, modo: ModoSimple): SalidaMatriz {
-  if (!g.vertices.length || !g.aristas.length) throw new Error('Ingrese vértices y aristas para operar.')
-  if (!esConexo(g.vertices, g.aristas)) throw new Error('El grafo debe ser conexo para esta operación.')
+  if (!g.vertices.length) throw new Error('Ingrese al menos un vértice.')
   if (modo === 'incidencia') {
     return { resumen: [], matrices: [matrizIncidencia(g)] }
   }
   return {
     resumen: [],
-    matrices: [matrizAdyacenciaVertices(g), matrizAdyacenciaAristas(g)],
+    matrices: [matrizAdyacenciaVertices(g), ...(g.aristas.length ? [matrizAdyacenciaAristas(g)] : [])],
   }
 }
 

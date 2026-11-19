@@ -35,6 +35,29 @@ function adyacencia(grafo: GrafoAnalisis) {
   return vecinos
 }
 
+// Los coeficientes se guardan en orden ascendente de grado.
+function multiplicarPolinomios(a: bigint[], b: bigint[]): bigint[] {
+  const producto = Array<bigint>(a.length + b.length - 1).fill(0n)
+  a.forEach((coeficiente, i) => b.forEach((otro, j) => {
+    producto[i + j] += coeficiente * otro
+  }))
+  return producto
+}
+
+function expandirParticiones(particiones: bigint[]): bigint[] {
+  const coeficientes = Array<bigint>(particiones.length).fill(0n)
+  let factorial = [1n]
+  particiones.forEach((cantidad, clases) => {
+    factorial.forEach((coeficiente, grado) => {
+      coeficientes[grado] += cantidad * coeficiente
+    })
+    if (clases + 1 < particiones.length) {
+      factorial = multiplicarPolinomios(factorial, [-BigInt(clases), 1n])
+    }
+  })
+  return coeficientes
+}
+
 export function colorearGrafo(grafo: GrafoAnalisis, aristas: boolean) {
   validarGrafo(grafo)
   const ids = aristas ? grafo.aristas.map(a => a.id) : grafo.vertices
@@ -68,8 +91,11 @@ export function colorearGrafo(grafo: GrafoAnalisis, aristas: boolean) {
   while (!buscar(0, 0, numero)) numero++
 
   let combinaciones: bigint | undefined
+  let polinomio: bigint[] | undefined
   if (!aristas) {
-    // Cada componente puede permutar sus colores de manera independiente.
+    polinomio = [1n]
+    let visitasPolinomio = 0
+    // Cada componente puede colorearse de forma independiente.
     combinaciones = 1n
     const pendientes = new Set(orden)
     while (pendientes.size) {
@@ -96,9 +122,41 @@ export function colorearGrafo(grafo: GrafoAnalisis, aristas: boolean) {
         return total
       }
       combinaciones *= contar(0, 0)
+      if (polinomio === undefined) continue
+
+      const numeroAristas = componente.reduce((total, i) => total + vecinos[i].length, 0) / 2
+      if (numeroAristas === componente.length - 1) {
+        // Una componente árbol aporta k(k − 1)^(n − 1).
+        polinomio = multiplicarPolinomios(polinomio, [0n, 1n])
+        for (let i = 0; i < numeroAristas; i++) {
+          polinomio = multiplicarPolinomios(polinomio, [-1n, 1n])
+        }
+        continue
+      }
+
+      // Una partición en j clases independientes aporta k(k − 1)…(k − j + 1).
+      const particiones = Array<bigint>(componente.length + 1).fill(0n)
+      function enumerar(pos: number, usadas: number): boolean {
+        if (++visitasPolinomio > 500_000) return false
+        if (pos === componente.length) {
+          particiones[usadas]++
+          return true
+        }
+        const i = componente[pos]
+        const prohibidos = new Set(vecinos[i].map(j => asignados.get(j)))
+        for (let clase = 0; clase <= usadas; clase++) {
+          if (prohibidos.has(clase)) continue
+          asignados.set(i, clase)
+          if (!enumerar(pos + 1, Math.max(usadas, clase + 1))) return false
+          asignados.delete(i)
+        }
+        return true
+      }
+
+      polinomio = enumerar(0, 0) ? multiplicarPolinomios(polinomio, expandirParticiones(particiones)) : undefined
     }
   }
-  return { numero, combinaciones, colores: new Map(ids.map((id, i) => [id, colores[i]])) }
+  return { numero, combinaciones, polinomio, colores: new Map(ids.map((id, i) => [id, colores[i]])) }
 }
 
 export function expansionMinima(grafo: GrafoAnalisis) {

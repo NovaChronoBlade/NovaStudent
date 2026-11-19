@@ -52,6 +52,7 @@ interface Props {
   onPosiciones: (p: Posiciones) => void
   dirigido?: boolean
   ponderado?: boolean
+  pesoMinimo?: number
   siguienteVertice: (vertices: string[]) => string
   siguienteArista: (aristas: EditorArista[]) => string
   height?: number
@@ -74,6 +75,7 @@ export function InteractiveDirectedGraphEditor({
   onPosiciones,
   dirigido = false,
   ponderado = false,
+  pesoMinimo = Number.MIN_VALUE,
   siguienteVertice,
   siguienteArista,
   height = 380,
@@ -104,16 +106,17 @@ export function InteractiveDirectedGraphEditor({
 
   const pedirPeso = useCallback(
     (actual?: number): number | null => {
-      const txt = window.prompt('Peso de la arista (número positivo):', actual != null ? String(actual) : '1')
+      const requisito = pesoMinimo === Number.MIN_VALUE ? 'positivo' : pesoMinimo === 0 ? 'no negativo' : 'finito'
+      const txt = window.prompt('Peso de la arista (número ' + requisito + ')', actual != null ? String(actual) : '1')
       if (txt == null) return null
       const p = Number(txt)
-      if (!Number.isFinite(p) || p <= 0) {
-        onError('El peso debe ser un número positivo.')
+      if (!txt.trim() || !Number.isFinite(p) || p < pesoMinimo) {
+        onError('El peso debe ser un número ' + requisito + '.')
         return null
       }
       return p
     },
-    [onError],
+    [onError, pesoMinimo],
   )
 
   // --- Inicialización única de Cytoscape ---
@@ -249,6 +252,7 @@ export function InteractiveDirectedGraphEditor({
     const aristasVisibles = grafo.aristas.filter((a) => vivos.has(a.inicio) && vivos.has(a.fin))
 
     cy.batch(() => {
+      cy.edges().remove()
       // Nodos: añadir nuevos, quitar los que ya no están, actualizar posición.
       const idsModelo = new Set(grafo.vertices)
       cy.nodes().forEach((n: NodeSingular) => {
@@ -267,12 +271,13 @@ export function InteractiveDirectedGraphEditor({
       // Aristas: se reconstruyen por completo en cada reconciliación. Es simple y
       // evita el problema de que source/target de una arista son inmutables en
       // Cytoscape (un renombrado de vértice cambia los extremos).
-      cy.edges().remove()
-      aristasVisibles.forEach((a) => {
+      aristasVisibles.forEach((a, i) => {
+        let id = `arista-${i}`
+        while (vivos.has(id)) id = `_${id}`
         const label = ponderado && a.peso !== undefined ? `${a.id} (${a.peso})` : a.id
         cy.add({
           group: 'edges',
-          data: { id: `e_${a.id}`, edgeId: a.id, source: a.inicio, target: a.fin, label, loop: a.inicio === a.fin },
+          data: { id, edgeId: a.id, source: a.inicio, target: a.fin, label, loop: a.inicio === a.fin },
         })
       })
     })

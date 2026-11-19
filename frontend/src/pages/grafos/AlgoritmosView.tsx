@@ -11,6 +11,7 @@
  * clic para crear vértice, arrastrar para unir, clic derecho para editar. La
  * lógica vive en `../../algorithms/grafosAlgoritmos.ts` (pura, sin UI).
  */
+import ArchivosGrafo from '../../components/grafos/ArchivosGrafo'
 import React, { useMemo, useState } from 'react'
 import {
   Alert,
@@ -101,9 +102,10 @@ interface EditorProps {
   onPosiciones: (p: Posiciones) => void
   onError: (texto: string) => void
   conPeso?: boolean
+  pesoMinimo?: number
 }
 
-function EditorGrafoDir({ grafo, posiciones, onChange, onPosiciones, onError, conPeso = true }: EditorProps) {
+function EditorGrafoDir({ grafo, posiciones, onChange, onPosiciones, onError, conPeso = true, pesoMinimo }: EditorProps) {
   return (
     <InteractiveDirectedGraphEditor
       grafo={grafo}
@@ -113,6 +115,7 @@ function EditorGrafoDir({ grafo, posiciones, onChange, onPosiciones, onError, co
       onPosiciones={onPosiciones}
       dirigido
       ponderado={conPeso}
+      pesoMinimo={pesoMinimo}
       siguienteVertice={siguienteVerticeNombre}
       siguienteArista={siguienteAristaId}
       height={360}
@@ -181,24 +184,25 @@ function ResultadoAlgoritmo({ alg, grafo, fuente, destino }: { alg: Algoritmo; g
   // se construye fuera: así los errores de cálculo se capturan de verdad y se
   // respeta la regla react-hooks/error-boundaries.
   const datos = useMemo<ResultadoDatos>(() => {
-    if (!grafo.vertices.length || !grafo.aristas.length) {
+    if (!grafo.vertices.length) {
       return { tipo: 'vacio' }
     }
     try {
       if (alg === 'ordinal') {
         const r = funcionOrdinal(grafo)
+        const ids = [...r.orden, ...grafo.vertices.filter((v) => r.mapa[v] === undefined)]
         return {
           tipo: 'ordinal',
-          avisos: r.tieneCiclo ? ['El grafo presenta circuitos: el orden topológico es parcial.'] : [],
+          avisos: r.tieneCiclo ? ['El grafo contiene ciclos. Solo se asignan ordinales a los vértices procesados por Kahn.'] : [],
           matrices: [
-            { titulo: 'Número ordinal por vértice', filas: ['Ordinal'], columnas: r.orden, celdas: [r.orden.map((v) => String(r.mapa[v]))] },
+            { titulo: 'Número ordinal por vértice', filas: ['Ordinal'], columnas: ids, celdas: [ids.map((v) => String(r.mapa[v] ?? '—'))] },
           ],
         }
       }
       if (alg === 'bellman') {
         const r = bellman(grafo, fuente, destino)
         if (r.tieneCicloNegativo) {
-          return { tipo: 'error', severidad: 'error', mensaje: 'Se detectó un ciclo de peso negativo; no hay camino mínimo.' }
+          return { tipo: 'error', severidad: 'error', mensaje: 'Se detectó un ciclo de peso negativo alcanzable desde la fuente. Se interrumpió el cálculo.' }
         }
         return {
           tipo: 'camino',
@@ -238,9 +242,7 @@ function ResultadoAlgoritmo({ alg, grafo, fuente, destino }: { alg: Algoritmo; g
       const r = floyd(grafo)
       return {
         tipo: 'floyd',
-        avisos: r.ordinal.tieneCiclo
-          ? ['El grafo presenta circuitos: las etiquetas ordinales son parciales (las distancias son correctas).']
-          : [],
+        avisos: [],
         matrices: r.pasos.map((p) => ({
           titulo: p.nombre,
           filas: r.ids,
@@ -256,7 +258,7 @@ function ResultadoAlgoritmo({ alg, grafo, fuente, destino }: { alg: Algoritmo; g
   if (datos.tipo === 'vacio') {
     return (
       <Typography variant="body2" color="text.secondary">
-        Agregue vértices y aristas, luego pulse «Aplicar algoritmo».
+        Agregue al menos un vértice y pulse «Aplicar algoritmo».
       </Typography>
     )
   }
@@ -301,6 +303,7 @@ function PanelAlgoritmo({ alg, onMensaje }: { alg: Algoritmo; onMensaje: (m: Men
   const [aplicado, setAplicado] = useState<{ grafo: GrafoDir; fuente: string; destino: string } | null>(null)
 
   const conPeso = alg !== 'ordinal'
+  const pesoMinimo = alg === 'dijkstra' ? 0 : Number.NEGATIVE_INFINITY
   const usaFuenteDestino = alg === 'bellman' || alg === 'dijkstra'
 
   const handleChange = (g: EditorGrafo) => {
@@ -311,8 +314,8 @@ function PanelAlgoritmo({ alg, onMensaje }: { alg: Algoritmo; onMensaje: (m: Men
   }
 
   const aplicar = () => {
-    if (!grafo.vertices.length || !grafo.aristas.length) {
-      onMensaje({ tipo: 'warning', texto: 'Construya el grafo (vértices y aristas dirigidas) en el lienzo.' })
+    if (!grafo.vertices.length) {
+      onMensaje({ tipo: 'warning', texto: 'Agregue al menos un vértice en el lienzo.' })
       return
     }
     setAplicado({ grafo: aGrafoDir(grafo, conPeso), fuente, destino })
@@ -343,6 +346,17 @@ function PanelAlgoritmo({ alg, onMensaje }: { alg: Algoritmo; onMensaje: (m: Men
               onPosiciones={setPosiciones}
               onError={(t) => onMensaje({ tipo: 'warning', texto: t })}
               conPeso={conPeso}
+              pesoMinimo={pesoMinimo}
+            />
+            <ArchivosGrafo
+              origen={`algoritmos-${alg}`}
+              entradas={[{ grafo, posiciones, dirigido: true, ponderado: alg !== 'ordinal' }]}
+              destino={{ dirigido: true, ponderado: conPeso, pesoMinimo }}
+              onCargar={([entrada]) => {
+                handleChange(entrada.grafo)
+                setPosiciones(entrada.posiciones)
+                onMensaje(null)
+              }}
             />
 
             {usaFuenteDestino && (
@@ -351,7 +365,7 @@ function PanelAlgoritmo({ alg, onMensaje }: { alg: Algoritmo; onMensaje: (m: Men
                   <InputLabel>Fuente</InputLabel>
                   <Select label="Fuente" value={fuente} onChange={(e) => setFuente(e.target.value)}>
                     <MenuItem value="">
-                      <em>(auto por ordinal)</em>
+                      <em>(automático)</em>
                     </MenuItem>
                     {grafo.vertices.map((v) => (
                       <MenuItem key={v} value={v}>
@@ -364,7 +378,7 @@ function PanelAlgoritmo({ alg, onMensaje }: { alg: Algoritmo; onMensaje: (m: Men
                   <InputLabel>Destino</InputLabel>
                   <Select label="Destino" value={destino} onChange={(e) => setDestino(e.target.value)}>
                     <MenuItem value="">
-                      <em>(auto por ordinal)</em>
+                      <em>(automático)</em>
                     </MenuItem>
                     {grafo.vertices.map((v) => (
                       <MenuItem key={v} value={v}>

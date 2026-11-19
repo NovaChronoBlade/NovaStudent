@@ -13,6 +13,7 @@
  *   - Arrastrar nodo a nodo -> nueva arista (con peso si aplica).
  *   - Clic derecho -> renombrar / editar peso / eliminar.
  */
+import ArchivosGrafo from '../../components/grafos/ArchivosGrafo'
 import React, { useMemo, useState } from 'react'
 import {
   Alert,
@@ -192,9 +193,9 @@ function MatrizTabla({ matriz }: { matriz: MatrizResultado }) {
 const MODOS_PESO: { value: ModoPeso; label: string }[] = [
   { value: 'distancias', label: 'Distancias y métricas (Floyd)' },
   { value: 'circuitos', label: 'Circuitos simples' },
-  { value: 'circuitosFundamentales', label: 'Circuitos fundamentales (Kruskal)' },
-  { value: 'cortes', label: 'Conjuntos de corte minimales' },
-  { value: 'cortesFundamentales', label: 'Conjuntos de corte fundamentales' },
+  { value: 'circuitosFundamentales', label: 'Circuitos fundamentales (Kruskal, no dirigido)' },
+  { value: 'cortes', label: 'Conjuntos de corte (no dirigido)' },
+  { value: 'cortesFundamentales', label: 'Conjuntos de corte fundamentales (no dirigido)' },
 ]
 
 const GRAFO_PESO_INICIAL_EDITOR: EditorGrafo = {
@@ -306,6 +307,16 @@ function ConPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
               siguienteVertice={siguienteVertice}
               siguienteArista={(aristas) => siguienteEtiqueta(aristas.map((a) => a.id))}
               height={380}
+            />
+            <ArchivosGrafo
+              origen="matrices-con-peso"
+              entradas={[{ grafo, posiciones, dirigido, ponderado: true }]}
+              destino={{ dirigido: 'cualquiera', ponderado: true }}
+              onCargar={([entrada]) => {
+                handleChange(entrada.grafo)
+                setPosiciones(entrada.posiciones)
+                setDirigido(entrada.dirigido)
+              }}
             />
             <Box sx={{ mt: 2 }}>
               <NotacionBox titulo="Grafo con peso G" s={notacion.s} a={notacion.a} donde={notacion.donde} />
@@ -553,6 +564,16 @@ function SinPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
               siguienteVertice={siguienteVertice}
               siguienteArista={(aristas) => siguienteEtiqueta(aristas.map((a) => a.id))}
               height={380}
+            />
+            <ArchivosGrafo
+              origen="matrices-sin-peso"
+              entradas={[{ grafo, posiciones, dirigido, ponderado: false }]}
+              destino={{ dirigido: 'cualquiera', ponderado: false }}
+              onCargar={([entrada]) => {
+                handleChange(entrada.grafo)
+                setPosiciones(entrada.posiciones)
+                setDirigido(entrada.dirigido)
+              }}
             />
             <Box sx={{ mt: 2 }}>
               <NotacionBox titulo="Grafo simple G" s={notacion.s} a={notacion.a} donde={notacion.donde} />

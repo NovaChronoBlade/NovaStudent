@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import ArchivosGrafo from '../../components/grafos/ArchivosGrafo'
+import { useState } from 'react'
 import { Alert, Box, Button, Card, CardContent, Chip, Container, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
@@ -6,7 +7,7 @@ import RestartAltIcon from '@mui/icons-material/RestartAlt'
 import { GraphCanvas } from '../../components/grafos/GraphCanvas'
 import { InteractiveDirectedGraphEditor, type EditorArista, type EditorGrafo, type Posiciones } from '../../components/grafos/InteractiveDirectedGraphEditor'
 import { siguienteNombreArista, siguienteNombreVertice } from '../../algorithms/grafosOperaciones'
-import { centroArbol, colorearGrafo, distanciaArboles, expansionMinima, pesoTotal, validarGrafo } from '../../algorithms/grafosAnalisis'
+import { centroArbol, colorearGrafo, distanciaArboles, expansionMinima, pesoTotal } from '../../algorithms/grafosAnalisis'
 
 const MODOS = {
   vertices: 'Coloreado de vértices',
@@ -29,46 +30,33 @@ function grafoCanvas(grafo: EditorGrafo) {
   return { vertices: grafo.vertices, aristas: grafo.aristas.map(a => ({ ...a, nombre: a.id })) }
 }
 
-function leerGrafo(valor: unknown, ponderado: boolean): { grafo: EditorGrafo; posiciones: Posiciones } {
-  if (!valor || typeof valor !== 'object') throw new Error('Archivo de grafo inválido.')
-  const { vertices, aristas, posiciones } = valor as Record<string, unknown>
-  if (!Array.isArray(vertices) || !Array.isArray(aristas)) throw new Error('El archivo debe contener vértices y aristas.')
-  const puntos = new Map<string, { x: number; y: number }>()
-  const ids = vertices.map(v => {
-    const id = typeof v === 'string' ? v : v?.id
-    if (typeof id !== 'string' || !id.trim()) throw new Error('El archivo contiene un vértice inválido.')
-    const punto = posiciones && typeof posiciones === 'object' && Object.hasOwn(posiciones, id)
-      ? (posiciones as Posiciones)[id]
-      : v
-    if (Number.isFinite(punto?.x) && Number.isFinite(punto?.y)) puntos.set(id, { x: punto.x, y: punto.y })
-    return id
-  })
-  const nodos = new Set(ids)
-  if (nodos.size !== ids.length) throw new Error('El archivo contiene vértices repetidos.')
-  const enlaces = aristas.map((a, i): EditorArista => {
-    if (!a || !nodos.has(a.inicio) || !nodos.has(a.fin)) throw new Error('El archivo contiene una arista con extremos desconocidos.')
-    const etiqueta = a.id ?? a.nombre ?? `e${i + 1}`
-    const id = typeof etiqueta === 'string' && etiqueta ? etiqueta : `e${i + 1}`
-    const peso = ponderado ? Number(a.peso ?? 1) : undefined
-    if (peso !== undefined && (!Number.isFinite(peso) || peso <= 0)) throw new Error('Los pesos deben ser números positivos.')
-    return { id, inicio: a.inicio, fin: a.fin, peso }
-  })
-  if (new Set(enlaces.map(a => a.id)).size !== enlaces.length) throw new Error('El archivo contiene aristas con el mismo identificador.')
-  const grafo = { vertices: ids, aristas: enlaces }
-  if (ids.length) validarGrafo(grafo)
-  return { grafo, posiciones: Object.fromEntries(puntos) }
+function textoPolinomio(coeficientes: bigint[]): string {
+  const terminos: string[] = []
+  for (let grado = coeficientes.length - 1; grado >= 0; grado--) {
+    const coeficiente = coeficientes[grado]
+    if (coeficiente === 0n) continue
+    const magnitud = coeficiente < 0n ? -coeficiente : coeficiente
+    const signo = coeficiente < 0n ? (terminos.length ? ' − ' : '−') : (terminos.length ? ' + ' : '')
+    const factor = grado === 0 || magnitud !== 1n ? String(magnitud) : ''
+    const potencia = grado === 0 ? '' : grado === 1 ? 'k' : 'k^' + grado
+    terminos.push(signo + factor + potencia)
+  }
+  return terminos.join('') || '0'
 }
 
 function ResultadoAnalisis({ resultado, grafo, modo }: { resultado: Resultado; grafo: EditorGrafo; modo: Modo }) {
   const [paso, setPaso] = useState(0)
   if (resultado.tipo === 'color') {
-    const { numero, colores, combinaciones } = resultado.datos
+    const { numero, colores, combinaciones, polinomio } = resultado.datos
     const paleta = new Map(Array.from(colores, ([id, color]) => [id, `hsl(${Math.round(color * 137.508) % 360}, 68%, 34%)`]))
     const esAristas = modo === 'aristas'
     const etiquetas = new Map(grafo.aristas.map(a => [a.id, `${a.inicio}–${a.fin}`]))
     return (
       <Stack spacing={2}>
         <Typography>{esAristas ? 'Índice cromático' : 'Número cromático'} = {numero}</Typography>
+        {!esAristas && (polinomio
+          ? <Typography sx={{ overflowWrap: 'anywhere' }}>Polinomio cromático · P(k) = {textoPolinomio(polinomio)}</Typography>
+          : <Alert severity="info">El polinomio cromático superó el límite de búsqueda exacta.</Alert>)}
         {combinaciones !== undefined && <Typography>P({numero}) = {combinaciones.toString()} coloraciones</Typography>}
         <GraphCanvas grafo={grafoCanvas(grafo)} coloresVertices={esAristas ? undefined : paleta} coloresAristas={esAristas ? paleta : undefined} />
         <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
@@ -137,7 +125,6 @@ function EspacioAnalisis({ modo }: { modo: Modo }) {
   const resultado = calculo?.modo === modo ? calculo.resultado : undefined
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
-  const archivo = useRef<HTMLInputElement>(null)
   const doble = modo === 'distancia'
   const ponderado = modo === 'expansion' || doble
 
@@ -165,30 +152,6 @@ function EspacioAnalisis({ modo }: { modo: Modo }) {
           break
       }
       setRevision(i => i + 1)
-    } catch (error) {
-      setError((error as Error).message)
-    }
-  }
-
-  function guardar() {
-    const entradas = grafos.map((grafo, i) => ({ ...grafo, posiciones: posiciones[i] }))
-    const datos = doble ? { t1: entradas[0], t2: entradas[1] } : entradas[0]
-    const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }))
-    const enlace = document.createElement('a')
-    enlace.href = url
-    enlace.download = `grafos-${modo}.json`
-    enlace.click()
-    setTimeout(() => URL.revokeObjectURL(url), 0)
-  }
-
-  async function cargar(file: File) {
-    try {
-      const datos = JSON.parse(await file.text())
-      const entradas = (doble ? [datos.t1, datos.t2] : [datos]).map(g => leerGrafo(g, ponderado))
-      setGrafos([entradas[0].grafo, entradas[1]?.grafo ?? VACIO])
-      setPosiciones([entradas[0].posiciones, entradas[1]?.posiciones ?? {}])
-      setResultado(undefined)
-      setError('')
     } catch (error) {
       setError((error as Error).message)
     }
@@ -227,14 +190,19 @@ function EspacioAnalisis({ modo }: { modo: Modo }) {
           setResultado(undefined)
           setError('')
         }}>Limpiar</Button>
-        <Button onClick={guardar} disabled={!grafos.some(g => g.vertices.length)}>Guardar</Button>
-        <Button onClick={() => archivo.current?.click()}>Cargar</Button>
-        <input ref={archivo} type="file" accept=".json,application/json" hidden onChange={event => {
-          const file = event.currentTarget.files?.[0]
-          event.currentTarget.value = ''
-          if (file) void cargar(file)
-        }} />
       </Stack>
+      <ArchivosGrafo
+        origen={`grafos-${modo}`}
+        entradas={grafos.slice(0, doble ? 2 : 1).map((grafo, i) => ({ grafo, posiciones: posiciones[i], dirigido: false, ponderado }))}
+        destino={{ dirigido: false, ponderado, requiereArbol: doble || modo === 'centro' }}
+        nombres={doble ? ['T1', 'T2'] : undefined}
+        onCargar={(entradas, indice) => {
+          setGrafos(prev => prev.map((grafo, i) => entradas[i - indice]?.grafo ?? grafo))
+          setPosiciones(prev => prev.map((p, i) => entradas[i - indice]?.posiciones ?? p))
+          setResultado(undefined)
+          setError('')
+        }}
+      />
       {error && <Alert severity="error">{error}</Alert>}
       {resultado && (
         <Card>

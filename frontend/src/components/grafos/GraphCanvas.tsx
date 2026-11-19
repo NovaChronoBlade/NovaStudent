@@ -112,7 +112,8 @@ function GraphCanvasViewer({
       })
 
       aristasVisibles.forEach((a, i) => {
-        const edgeId = `e_${i}_${a.inicio}_${a.fin}`
+        let edgeId = `arista-${i}`
+        while (verticesSet.has(edgeId)) edgeId = `_${edgeId}`
         const esSuma = Boolean(colorearSuma && a.esConexionSuma)
 
         cy.add({

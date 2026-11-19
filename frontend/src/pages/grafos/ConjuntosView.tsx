@@ -17,7 +17,9 @@
  * `conjuntos_grafo` del prototipo de camilo. La enumeración es exponencial, por
  * lo que «Calcular» valida un presupuesto de búsqueda antes de ejecutarse.
  */
-import React, { useMemo, useRef, useState } from 'react'
+import ArchivosGrafo from '../../components/grafos/ArchivosGrafo'
+import { aGrafoEditor, aGrafoOperaciones } from '../../algorithms/grafosPersistencia'
+import React, { useMemo, useState } from 'react'
 import {
   Alert,
   Box,
@@ -29,14 +31,11 @@ import {
   Divider,
   Grid,
   Stack,
-  Tooltip,
   Typography,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import RestartAltIcon from '@mui/icons-material/RestartAlt'
-import SaveIcon from '@mui/icons-material/Save'
-import FileUploadIcon from '@mui/icons-material/FileUpload'
 import { GraphCanvas } from '../../components/grafos/GraphCanvas'
 import { InteractiveGraphEditor } from '../../components/grafos/InteractiveGraphEditor'
 import { notacionConjuntos, type Arista, type Grafo } from '../../algorithms/grafosOperaciones'
@@ -46,11 +45,7 @@ import {
   analizarPareamiento,
   verificarPresupuesto,
 } from '../../algorithms/grafosConjuntos'
-import {
-  descargarArchivoConjuntos,
-  leerArchivoConjuntos,
-  type Posiciones,
-} from '../../algorithms/conjuntosPersistencia'
+import type { Posiciones } from '../../components/grafos/InteractiveDirectedGraphEditor'
 
 type Mensaje = { tipo: 'success' | 'warning' | 'error' | 'info'; texto: string } | null
 type Tema = 'independencia' | 'dominancia' | 'pareamiento'
@@ -290,7 +285,6 @@ interface PanelProps {
 }
 
 function PanelConjunto({ tema, estado, onEstado, onMensaje }: PanelProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
   const [seleccion, setSeleccion] = useState<{ grafo: Grafo; elementos: ElementoConjunto[] }>()
 
   const resaltar: SeleccionarConjunto = elementos => {
@@ -325,35 +319,6 @@ function PanelConjunto({ tema, estado, onEstado, onMensaje }: PanelProps) {
     onMensaje(null)
   }
 
-  const guardar = () => {
-    if (!estado.grafo.vertices.length) {
-      onMensaje({ tipo: 'warning', texto: 'No hay grafo que guardar.' })
-      return
-    }
-    try {
-      descargarArchivoConjuntos(estado.grafo, estado.posiciones)
-      onMensaje({ tipo: 'success', texto: 'Estructura guardada en archivo .json.' })
-    } catch (e) {
-      onMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo guardar.' })
-    }
-  }
-
-  const abrirSelector = () => inputRef.current?.click()
-
-  const cargar = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = '' // permite recargar el mismo archivo
-    if (!file) return
-    const resultado = await leerArchivoConjuntos(file)
-    if (resultado.ok && resultado.datos) {
-      const { grafo, posiciones } = resultado.datos
-      onEstado(() => ({ grafo, posiciones, aplicado: null }))
-      onMensaje({ tipo: 'success', texto: resultado.mensaje })
-    } else {
-      onMensaje({ tipo: 'error', texto: resultado.mensaje })
-    }
-  }
-
   return (
     <Grid container spacing={3}>
       <Grid size={{ xs: 12, md: 7 }}>
@@ -363,18 +328,6 @@ function PanelConjunto({ tema, estado, onEstado, onMensaje }: PanelProps) {
               <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
                 Grafo no dirigido
               </Typography>
-              <Stack direction="row" spacing={1}>
-                <Tooltip title="Guardar estructura en archivo .json">
-                  <Button size="small" variant="outlined" startIcon={<SaveIcon />} onClick={guardar}>
-                    Guardar
-                  </Button>
-                </Tooltip>
-                <Tooltip title="Cargar estructura desde archivo .json (compatible con camilo)">
-                  <Button size="small" variant="outlined" startIcon={<FileUploadIcon />} onClick={abrirSelector}>
-                    Cargar
-                  </Button>
-                </Tooltip>
-              </Stack>
             </Stack>
             <InteractiveGraphEditor
               grafo={estado.grafo}
@@ -392,12 +345,14 @@ function PanelConjunto({ tema, estado, onEstado, onMensaje }: PanelProps) {
                 Limpiar
               </Button>
             </Stack>
-            <input
-              ref={inputRef}
-              type="file"
-              accept="application/json,.json"
-              style={{ display: 'none' }}
-              onChange={cargar}
+            <ArchivosGrafo
+              origen={`conjuntos-${tema}`}
+              entradas={[{ grafo: aGrafoEditor(estado.grafo), posiciones: estado.posiciones, dirigido: false, ponderado: false }]}
+              destino={{ dirigido: false, ponderado: false }}
+              onCargar={([entrada]) => {
+                onEstado(() => ({ grafo: aGrafoOperaciones(entrada.grafo), posiciones: entrada.posiciones, aplicado: null }))
+                onMensaje(null)
+              }}
             />
           </CardContent>
         </Card>

@@ -8,7 +8,7 @@
  *   - Arrastrar un nodo            -> lo reposiciona (se persiste en `posiciones`).
  *   - Clic derecho sobre elemento  -> menú Renombrar / Eliminar.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import cytoscape, {
   type Core,
   type EdgeSingular,
@@ -61,41 +61,40 @@ export function InteractiveGraphEditor({
   const posRef = useRef(posiciones)
   const modoRef = useRef(modoEdicion)
   const dragSourceRef = useRef<string | null>(null)
+  const callbacksRef = useRef({ onChange, onError, onPosiciones })
 
   useEffect(() => {
     grafoRef.current = grafo
     posRef.current = posiciones
     modoRef.current = modoEdicion
-  }, [grafo, posiciones, modoEdicion])
-
-  // Crear arista no dirigida (autonombra e1, e2...)
-  const crearArista = useCallback(
-    (u: string, v: string) => {
-      try {
-        if (u === v) throw new Error('No se permiten bucles en esta simulación.')
-        const g = clonarGrafo(grafoRef.current)
-        const existe = g.aristas.some((a) => claveArista(a.inicio, a.fin) === claveArista(u, v))
-        if (existe) throw new Error('La arista ya existe.')
-        agregarArista(g, undefined, u, v)
-        onChange(g)
-      } catch (e) {
-        onError((e as Error).message)
-      }
-    },
-    [onChange, onError],
-  )
+    callbacksRef.current = { onChange, onError, onPosiciones }
+  }, [grafo, posiciones, modoEdicion, onChange, onError, onPosiciones])
 
   // --- Inicialización única de Cytoscape ---
   useEffect(() => {
-    if (!containerRef.current) return
+    const container = containerRef.current
+    if (!container) return
     const cy = cytoscape({
-      container: containerRef.current,
+      container,
       style: cytoStylesheet(false),
       minZoom: 0.3,
       maxZoom: 2.5,
       wheelSensitivity: 0.2,
     })
     cyRef.current = cy
+
+    function crearArista(u: string, v: string) {
+      try {
+        if (u === v) throw new Error('No se permiten bucles en esta simulación.')
+        const g = clonarGrafo(grafoRef.current)
+        const existe = g.aristas.some((a) => claveArista(a.inicio, a.fin) === claveArista(u, v))
+        if (existe) throw new Error('La arista ya existe.')
+        agregarArista(g, undefined, u, v)
+        callbacksRef.current.onChange(g)
+      } catch (e) {
+        callbacksRef.current.onError((e as Error).message)
+      }
+    }
 
     // Clic en zona vacía -> crear vértice.
     cy.on('tap', (evt: EventObject) => {
@@ -106,10 +105,10 @@ export function InteractiveGraphEditor({
         const g = clonarGrafo(grafoRef.current)
         const nombre = agregarVertice(g)
         const pos = evt.position
-        onPosiciones({ ...posRef.current, [nombre]: { x: pos.x, y: pos.y } })
-        onChange(g)
+        callbacksRef.current.onPosiciones({ ...posRef.current, [nombre]: { x: pos.x, y: pos.y } })
+        callbacksRef.current.onChange(g)
       } catch (e) {
-        onError((e as Error).message)
+        callbacksRef.current.onError((e as Error).message)
       }
     })
 
@@ -141,7 +140,7 @@ export function InteractiveGraphEditor({
         const prev = posRef.current[node.id()]
         if (prev) node.position(prev)
       } else {
-        onPosiciones({ ...posRef.current, [node.id()]: { x: pos.x, y: pos.y } })
+        callbacksRef.current.onPosiciones({ ...posRef.current, [node.id()]: { x: pos.x, y: pos.y } })
       }
     })
 
@@ -158,11 +157,15 @@ export function InteractiveGraphEditor({
       setMenu({ tipo: 'arista', id: (evt.target as EdgeSingular).data('edgeId'), x: oe.clientX, y: oe.clientY })
     })
 
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => cy.resize())
+    resize?.observe(container)
+
     return () => {
+      resize?.disconnect()
       cy.destroy()
       cyRef.current = null
     }
-  }, [crearArista, onChange, onError, onPosiciones])
+  }, [])
 
   // --- Reconciliar el modelo -> elementos de Cytoscape ---
   useEffect(() => {
@@ -173,6 +176,7 @@ export function InteractiveGraphEditor({
     const aristasVisibles = grafo.aristas.filter((a) => vivos.has(a.inicio) && vivos.has(a.fin))
 
     cy.batch(() => {
+      cy.edges().remove()
       // Nodos: añadir nuevos, quitar los que ya no están, actualizar posición.
       const idsModelo = new Set(grafo.vertices)
       cy.nodes().forEach((n: NodeSingular) => {
@@ -189,12 +193,13 @@ export function InteractiveGraphEditor({
       })
 
       // Aristas: se reconstruyen por completo en cada reconciliación.
-      cy.edges().remove()
-      aristasVisibles.forEach((a) => {
+      aristasVisibles.forEach((a, i) => {
+        let id = `arista-${i}`
+        while (vivos.has(id)) id = `_${id}`
         cy.add({
           group: 'edges',
           data: {
-            id: `e_${a.nombre}`,
+            id,
             edgeId: a.nombre,
             source: a.inicio,
             target: a.fin,

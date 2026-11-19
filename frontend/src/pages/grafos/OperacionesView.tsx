@@ -11,6 +11,8 @@
  *   - Clic derecho -> renombrar / eliminar vértice o arista.
  * El grafo resultante se muestra con GraphCanvas (solo lectura, autolayout).
  */
+import ArchivosGrafo from '../../components/grafos/ArchivosGrafo'
+import { aGrafoEditor, aGrafoOperaciones } from '../../algorithms/grafosPersistencia'
 import React, { useMemo, useState } from 'react'
 import {
   Alert,
@@ -215,6 +217,19 @@ function UnGrafoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
               posiciones={pos}
               onPosiciones={setPos}
             />
+            <ArchivosGrafo
+              origen="operaciones-grafo"
+              entradas={[{ grafo: aGrafoEditor(grafo), posiciones: pos, dirigido: false, ponderado: false }]}
+              destino={{ dirigido: false, ponderado: false, admiteMultigrafo: true }}
+              onCargar={([entrada]) => {
+                handleChange(aGrafoOperaciones(entrada.grafo))
+                setPos(entrada.posiciones)
+                setP1('')
+                setP2('')
+                setPArista('')
+                onMensaje(null)
+              }}
+            />
             <Box sx={{ mt: 2 }}>
               <NotacionBox grafo={grafo} nombre="G inicial" />
             </Box>
@@ -356,6 +371,26 @@ function DosGrafosPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
       </Grid>
 
       <Grid size={{ xs: 12 }}>
+        <ArchivosGrafo
+          origen="operaciones-grafos"
+          entradas={[
+            { grafo: aGrafoEditor(g1), posiciones: pos1, dirigido: false, ponderado: false },
+            { grafo: aGrafoEditor(g2), posiciones: pos2, dirigido: false, ponderado: false },
+          ]}
+          destino={{ dirigido: false, ponderado: false, admiteMultigrafo: true }}
+          nombres={['G1', 'G2']}
+          onCargar={(entradas, indice) => {
+            entradas.forEach((entrada, i) => {
+              const primero = indice + i === 0
+              const setGrafo = primero ? setG1 : setG2
+              const setPosiciones = primero ? setPos1 : setPos2
+              setGrafo(aGrafoOperaciones(entrada.grafo))
+              setPosiciones(entrada.posiciones)
+            })
+            setResultado(grafoVacio())
+            onMensaje(null)
+          }}
+        />
         <Card>
           <CardContent>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>

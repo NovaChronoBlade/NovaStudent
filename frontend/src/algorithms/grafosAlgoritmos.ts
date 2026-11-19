@@ -99,7 +99,7 @@ export function agregarAristaDir(g: GrafoDir, inicio: string, fin: string, peso:
   if (!u || !v) throw new Error('Seleccione los vértices de inicio y fin.')
   if (!existeVerticeDir(g, u) || !existeVerticeDir(g, v)) throw new Error('Los vértices de la arista deben existir.')
   if (u === v) throw new Error('No se permiten lazos en esta simulación.')
-  if (!Number.isFinite(peso) || peso <= 0) throw new Error('El peso debe ser numérico y positivo.')
+  if (!Number.isFinite(peso)) throw new Error('El peso debe ser numérico y finito.')
   if (existeAristaDir(g, u, v)) throw new Error('La arista dirigida ya existe.')
   g.aristas.push({ inicio: u, fin: v, peso })
 }
@@ -143,9 +143,9 @@ function salientes(g: GrafoDir, id: string): AristaDir[] {
 // 1) Función Ordinal — orden topológico de Kahn (determinista)
 // ---------------------------------------------------------------------------
 export interface ResultadoOrdinal {
-  /** true si el grafo tiene al menos un circuito (no se pudo ordenar del todo). */
+  /** true si el grafo tiene al menos un circuito. */
   tieneCiclo: boolean
-  /** Orden topológico: lista de vértices en orden de nivel. */
+  /** Vértices extraídos por Kahn en orden de procesamiento. */
   orden: string[]
   /** Mapa vértice -> número ordinal (1-indexado). */
   mapa: Record<string, number>
@@ -153,8 +153,7 @@ export interface ResultadoOrdinal {
 
 /**
  * Orden topológico de Kahn con desempate determinista por ORDEN DE INSERCIÓN
- * del vértice y luego por id. Si quedan vértices sin asignar, hay un circuito
- * y los restantes se anexan en su orden de inserción (etiquetado parcial).
+ * del vértice y luego por id. Si quedan vértices sin asignar, hay un circuito.
  */
 export function funcionOrdinal(g: GrafoDir): ResultadoOrdinal {
   const posicion = new Map<string, number>()
@@ -197,12 +196,7 @@ export function funcionOrdinal(g: GrafoDir): ResultadoOrdinal {
   }
 
   const tieneCiclo = orden.length !== g.vertices.length
-  // Anexar los vértices atrapados en circuitos (orden de inserción) para etiquetar todos.
-  if (tieneCiclo) {
-    g.vertices.filter((v) => !asignados.has(v)).forEach((v) => orden.push(v))
-  }
-
-  const mapa: Record<string, number> = {}
+  const mapa: Record<string, number> = Object.create(null)
   orden.forEach((id, i) => {
     mapa[id] = i + 1
   })
@@ -218,8 +212,9 @@ function resolverFuenteDestino(
   fuente?: string,
   destino?: string,
 ): { fuente: string; destino: string } {
-  const f = norm(fuente) || ord.orden[0]
-  const d = norm(destino) || ord.orden[ord.orden.length - 1]
+  const ids = ord.tieneCiclo ? g.vertices : ord.orden
+  const f = norm(fuente) || ids[0]
+  const d = norm(destino) || ids[ids.length - 1]
   if (!f || !existeVerticeDir(g, f)) throw new Error('La fuente no es un vértice válido.')
   if (!d || !existeVerticeDir(g, d)) throw new Error('El destino no es un vértice válido.')
   return { fuente: f, destino: d }
@@ -263,8 +258,7 @@ export interface ResultadoBellman {
 
 /**
  * Bellman-Ford clásico: relaja todas las aristas |V|-1 veces y detecta ciclos
- * negativos con una pasada extra. Los pesos de esta simulación son positivos,
- * pero el algoritmo queda correcto en el caso general.
+ * negativos con una pasada extra.
  */
 export function bellman(g: GrafoDir, fuente?: string, destino?: string): ResultadoBellman {
   const ord = funcionOrdinal(g)
@@ -328,11 +322,13 @@ export interface ResultadoDijkstra {
 }
 
 /**
- * Dijkstra con selección del mínimo no fijado. Requiere pesos no negativos
- * (garantizado por `agregarAristaDir`). Registra las etiquetas temporales de
+ * Dijkstra con selección del mínimo no fijado. Requiere pesos no negativos. Registra las etiquetas temporales de
  * cada vértice para poder animar/mostrar el proceso en la UI.
  */
 export function dijkstra(g: GrafoDir, fuente?: string, destino?: string): ResultadoDijkstra {
+  if (g.aristas.some(({ peso }) => !Number.isFinite(peso) || peso < 0)) {
+    throw new Error('Dijkstra requiere pesos finitos y no negativos.')
+  }
   const ord = funcionOrdinal(g)
   const { fuente: f, destino: d } = resolverFuenteDestino(g, ord, fuente, destino)
 
@@ -465,6 +461,10 @@ export function floyd(g: GrafoDir): ResultadoFloyd {
     return ruta
   }
 
-  const etiquetas = ids.map((id) => String(ord.mapa[id] ?? '?'))
+  if (d.some((fila, i) => fila[i] < 0)) {
+    throw new Error('Floyd–Warshall detectó un ciclo de peso negativo.')
+  }
+
+  const etiquetas = ids.map((id) => String(ord.mapa[id] ?? id))
   return { ids, etiquetas, dist: d, pasos, ordinal: ord, camino }
 }

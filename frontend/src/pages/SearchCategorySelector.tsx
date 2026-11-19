@@ -96,7 +96,7 @@ export const SearchCategorySelector: React.FC<SearchCategorySelectorProps> = ({
               <Box
                 sx={{
                   bgcolor: 'primary.main',
-                  color: '#ffffff',
+                  color: 'primary.contrastText',
                   p: 3,
                   display: 'flex',
                   alignItems: 'center',
@@ -115,13 +115,13 @@ export const SearchCategorySelector: React.FC<SearchCategorySelectorProps> = ({
                       justifyContent: 'center',
                     }}
                   >
-                    <MemoryIcon sx={{ fontSize: 28, color: '#00C2A8' }} />
+                    <MemoryIcon sx={{ fontSize: 28, color: 'inherit' }} />
                   </Box>
                   <Box>
-                    <Typography variant="h6" sx={{ fontFamily: 'var(--font-title)', fontWeight: 700, color: '#ffffff' }}>
+                    <Typography variant="h6" sx={{ fontFamily: 'var(--font-title)', fontWeight: 700, color: 'inherit' }}>
                       Búsquedas Internas
                     </Typography>
-                    <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.8)', fontSize: '11px' }}>
+                    <Typography variant="caption" sx={{ color: 'inherit', opacity: 0.85, fontSize: '11px' }}>
                       Memoria Principal (RAM)
                     </Typography>
                   </Box>
@@ -137,7 +137,6 @@ export const SearchCategorySelector: React.FC<SearchCategorySelectorProps> = ({
                 size="large"
                 onClick={() => onSeleccionarCategoria('internas')}
                 sx={{
-                  color: '#ffffff',
                   fontWeight: 700,
                   py: 1,
                   textTransform: 'none',
@@ -197,10 +196,10 @@ export const SearchCategorySelector: React.FC<SearchCategorySelectorProps> = ({
                     <StorageIcon sx={{ fontSize: 28, color: '#CADCFC' }} />
                   </Box>
                   <Box>
-                    <Typography variant="h6" sx={{ fontFamily: 'var(--font-title)', fontWeight: 700, color: '#ffffff' }}>
+                    <Typography variant="h6" sx={{ fontFamily: 'var(--font-title)', fontWeight: 700, color: 'inherit' }}>
                       Búsquedas Externas
                     </Typography>
-                    <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.8)', fontSize: '11px' }}>
+                    <Typography variant="caption" sx={{ color: 'inherit', opacity: 0.85, fontSize: '11px' }}>
                       Disco y Archivos por Bloques
                     </Typography>
                   </Box>
@@ -275,10 +274,10 @@ export const SearchCategorySelector: React.FC<SearchCategorySelectorProps> = ({
                     <LayersIcon sx={{ fontSize: 28, color: '#00C2A8' }} />
                   </Box>
                   <Box>
-                    <Typography variant="h6" sx={{ fontFamily: 'var(--font-title)', fontWeight: 700, color: '#ffffff' }}>
+                    <Typography variant="h6" sx={{ fontFamily: 'var(--font-title)', fontWeight: 700, color: 'inherit' }}>
                       Búsquedas por Índices
                     </Typography>
-                    <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.8)', fontSize: '11px' }}>
+                    <Typography variant="caption" sx={{ color: 'inherit', opacity: 0.85, fontSize: '11px' }}>
                       Un Nivel y Multinivel
                     </Typography>
                   </Box>
@@ -294,7 +293,6 @@ export const SearchCategorySelector: React.FC<SearchCategorySelectorProps> = ({
                 size="large"
                 onClick={() => onSeleccionarCategoria('indices')}
                 sx={{
-                  color: '#ffffff',
                   fontWeight: 700,
                   py: 1,
                   textTransform: 'none',

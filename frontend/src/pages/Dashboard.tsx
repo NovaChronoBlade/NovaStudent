@@ -79,7 +79,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#ffffff',
+                      color: 'secondary.contrastText',
                     }}
                   >
                     <SearchIcon sx={{ fontSize: 32 }} />
@@ -97,7 +97,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
                 color="secondary"
                 fullWidth
                 onClick={() => onSelectModulo('busqueda')}
-                sx={{ color: '#fff', textTransform: 'none', fontWeight: 600 }}
+                sx={{ textTransform: 'none', fontWeight: 600 }}
               >
                 Ingresar
               </Button>
@@ -132,7 +132,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectModulo }) => {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#ffffff',
+                      color: 'primary.contrastText',
                     }}
                   >
                     <AccountTreeIcon sx={{ fontSize: 32 }} />

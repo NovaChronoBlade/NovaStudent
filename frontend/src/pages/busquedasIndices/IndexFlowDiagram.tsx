@@ -5,12 +5,12 @@
  * que se conserva la disposición izquierda→derecha índice → datos.
  */
 import React, { useEffect, useMemo, useRef } from 'react'
+import { useTheme, type Theme } from '@mui/material/styles'
 import cytoscape, { type Core, type ElementDefinition } from 'cytoscape'
 import { Box } from '@mui/material'
 import type { UnNivelCalculo, MultinivelCalculo, RutaBusquedaRegistro } from './types'
 
 // Paleta
-const NAVY = '#1E2761'
 const TEAL = '#00C2A8'
 const SLATE = '#475569'
 const GRAY = '#94A3B8'
@@ -46,7 +46,7 @@ interface ConexionData {
 }
 
 // Hoja de estilos del diagrama
-function flowStylesheet(): cytoscape.StylesheetJson {
+function flowStylesheet({ palette }: Theme): cytoscape.StylesheetJson {
   return [
     {
       selector: 'node',
@@ -54,7 +54,7 @@ function flowStylesheet(): cytoscape.StylesheetJson {
         shape: 'round-rectangle',
         width: BLOCK_W,
         height: BLOCK_H,
-        'background-color': '#ffffff',
+        'background-color': palette.background.paper,
         'border-width': 2,
         'border-color': GRAY,
         label: 'data(label)',
@@ -64,14 +64,14 @@ function flowStylesheet(): cytoscape.StylesheetJson {
         'text-halign': 'center',
         'font-size': 10,
         'font-family': 'monospace',
-        color: '#1E2761',
+        color: palette.text.primary,
         'text-margin-y': 2,
       },
     },
     {
       // Bloque índice raíz
       selector: 'node.indice-raiz',
-      style: { 'border-color': NAVY, 'border-width': 2.5 },
+      style: { 'border-color': palette.primary.main, 'border-width': 2.5 },
     },
     {
       // Bloque índice intermedio
@@ -89,7 +89,7 @@ function flowStylesheet(): cytoscape.StylesheetJson {
       style: {
         'border-color': TEAL,
         'border-width': 3.5,
-        'background-color': '#ECFEFB',
+        'background-color': palette.mode === 'dark' ? '#193C50' : '#ECFEFB',
       },
     },
     {
@@ -260,6 +260,7 @@ export const IndexFlowDiagram: React.FC<IndexFlowDiagramProps> = ({
     return els
   }, [bloques, conexiones])
 
+  const theme = useTheme()
   const containerRef = useRef<HTMLDivElement>(null)
   const cyRef = useRef<Core | null>(null)
 
@@ -273,7 +274,6 @@ export const IndexFlowDiagram: React.FC<IndexFlowDiagramProps> = ({
     if (!container) return
     const cy = cytoscape({
       container,
-      style: flowStylesheet(),
       minZoom: 0.2,
       maxZoom: 2,
       wheelSensitivity: 0.2,
@@ -286,6 +286,10 @@ export const IndexFlowDiagram: React.FC<IndexFlowDiagramProps> = ({
       cyRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    cyRef.current?.style(flowStylesheet(theme)).update()
+  }, [theme])
 
   useEffect(() => {
     const cy = cyRef.current

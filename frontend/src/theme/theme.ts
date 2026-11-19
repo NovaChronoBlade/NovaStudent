@@ -15,6 +15,7 @@ const baseThemeOptions = (mode: 'light' | 'dark'): ThemeOptions => {
       },
       secondary: {
         main: '#00C2A8', // Teal (acento)
+        contrastText: '#141A47',
       },
       background: {
         default: isDark ? '#141A47' : '#F4F7FC', // Navy Oscuro en oscuro, Ice Background en claro

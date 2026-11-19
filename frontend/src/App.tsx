@@ -25,11 +25,22 @@ type ModuloActivo = 'dashboard' | 'busqueda' | 'grafos' | 'huffman'
 
 function App() {
   const [moduloActivo, setModuloActivo] = useState<ModuloActivo>('dashboard')
-  const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light')
+  const [themeMode, setThemeMode] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem('nova-theme-mode') === 'dark' ? 'dark' : 'light'
+    } catch {
+      return 'light'
+    }
+  })
 
   // Efecto para sincronizar el modo oscuro con el atributo data-theme en el documento HTML
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', themeMode)
+    document.documentElement.dataset.theme = themeMode
+    try {
+      localStorage.setItem('nova-theme-mode', themeMode)
+    } catch {
+      // Keep the selected theme for this session when storage is unavailable.
+    }
   }, [themeMode])
 
   const toggleThemeMode = () => {
@@ -101,7 +112,7 @@ function App() {
                     gap: 1,
                   }}
                 >
-                  NovaStudent <Box component="span" sx={{ fontSize: '14px', px: 1, py: 0.25, borderRadius: '4px', bgcolor: 'secondary.main', color: '#fff', fontWeight: 700 }}>PRO</Box>
+                  NovaStudent <Box component="span" sx={{ fontSize: '14px', px: 1, py: 0.25, borderRadius: '4px', bgcolor: 'secondary.main', color: 'secondary.contrastText', fontWeight: 700 }}>PRO</Box>
                 </Typography>
               </Stack>
 

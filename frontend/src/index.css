@@ -6,6 +6,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Courier+Prime&family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
+  color-scheme: light;
   /* Paleta de Colores Base */
   --color-navy: #1E2761;
   --color-navy-dark: #141A47;
@@ -46,6 +47,7 @@
 
 /* Variables para Modo Oscuro */
 [data-theme='dark'] {
+  color-scheme: dark;
   --bg-app: var(--color-navy-dark);
   --bg-card: var(--color-navy);
   --bg-card-hover: rgba(255, 255, 255, 0.05);
@@ -85,12 +87,12 @@ h1, h2, h3, h4, h5, h6 {
   line-height: 1.2;
 }
 
-[data-theme='dark'] h1, 
-[data-theme='dark'] h2, 
-[data-theme='dark'] h3, 
-[data-theme='dark'] h4, 
-[data-theme='dark'] h5, 
-[data-theme='dark'] h6 {
+:where([data-theme='dark']) h1,
+:where([data-theme='dark']) h2,
+:where([data-theme='dark']) h3,
+:where([data-theme='dark']) h4,
+:where([data-theme='dark']) h5,
+:where([data-theme='dark']) h6 {
   color: #ffffff;
 }
 

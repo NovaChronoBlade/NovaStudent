@@ -75,7 +75,7 @@ const MiniCubetasGrid: React.FC<{ snap: FilaHistorial['snapshot']; cubetaActiva:
   return (
     <Box sx={{ display: 'inline-block', border: '1px solid #CBD5E1', borderRadius: 1, overflow: 'hidden', fontSize: 11, fontFamily: 'var(--font-mono)' }}>
       {/* Cabecera de columnas */}
-      <Box sx={{ display: 'flex', bgcolor: '#F1F5F9' }}>
+      <Box sx={{ display: 'flex', bgcolor: 'action.hover' }}>
         <Box sx={{ width: 24, borderRight: '1px solid #CBD5E1', borderBottom: '1px solid #CBD5E1' }} />
         {cols.map(c => (
           <Box key={c} sx={{ width: 36, textAlign: 'center', borderRight: '1px solid #CBD5E1', borderBottom: '1px solid #CBD5E1', color: 'text.secondary', py: '1px' }}>
@@ -93,7 +93,7 @@ const MiniCubetasGrid: React.FC<{ snap: FilaHistorial['snapshot']; cubetaActiva:
               <Box sx={{
                 width: 24, textAlign: 'center', borderRight: '1px solid #CBD5E1', borderBottom: '1px solid #CBD5E1',
                 fontWeight: 700, color: isActive ? 'secondary.main' : 'text.secondary',
-                bgcolor: isActive ? 'rgba(0,194,168,0.12)' : '#F8FAFC', py: '2px'
+                bgcolor: isActive ? 'rgba(0,194,168,0.12)' : 'action.hover', py: '2px'
               }}>
                 {c.id + 1}
               </Box>
@@ -142,7 +142,7 @@ const TablaHistorial: React.FC<{ filas: FilaHistorial[] }> = ({ filas }) => {
   if (filas.length === 0) return null
 
   const colStyle = { px: 1.5, py: 1, borderBottom: '1px solid', borderColor: 'divider', whiteSpace: 'nowrap' as const }
-  const headStyle = { ...colStyle, fontWeight: 700, color: 'text.secondary', fontSize: 12, bgcolor: '#F8FAFC' }
+  const headStyle = { ...colStyle, fontWeight: 700, color: 'text.secondary', fontSize: 12, bgcolor: 'action.hover' }
 
   return (
     <Box sx={{ overflowX: 'auto' }}>
@@ -220,7 +220,7 @@ const HashVisualizer: React.FC<HashVisualizerProps> = ({ paso, estadoBase }) => 
               <Box key={i} sx={{
                 display: 'flex', flexDirection: 'column', alignItems: 'center',
                 border: `2px solid ${activo ? '#F5A623' : '#CBD5E1'}`,
-                bgcolor: activo ? '#FFFBEB' : 'background.paper',
+                bgcolor: activo ? 'rgba(245, 166, 35, 0.12)' : 'background.paper',
                 borderRadius: 1, px: 1, py: 0.5, minWidth: 52,
                 transition: 'all 0.2s ease',
               }}>
@@ -240,7 +240,7 @@ const HashVisualizer: React.FC<HashVisualizerProps> = ({ paso, estadoBase }) => 
           return (
             <Box key={c.id} sx={{ border: `2px solid ${color ?? '#CBD5E1'}`, borderRadius: 1.5, overflow: 'hidden', transition: 'all 0.3s ease' }}>
               {/* Header cubeta */}
-              <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', p: 1, bgcolor: color ? `${color}22` : '#F8FAFC', borderBottom: '1px solid', borderColor: 'divider' }}>
+              <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', p: 1, bgcolor: color ? `${color}22` : 'action.hover', borderBottom: '1px solid', borderColor: 'divider' }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, color: color ?? 'text.secondary' }}>B{c.id}</Typography>
                 <Chip label={`d'=${c.profLocal}`} size="small" sx={{ fontSize: 9, height: 16 }} />
                 <Typography variant="caption" sx={{ ml: 'auto !important', color: c.registros.length >= c.capacidad ? 'error.main' : 'text.secondary' }}>
@@ -254,7 +254,7 @@ const HashVisualizer: React.FC<HashVisualizerProps> = ({ paso, estadoBase }) => 
                   return (
                     <Box key={idx} sx={{
                       border: `2px solid ${isReg ? (color ?? '#F5A623') : '#94A3B8'}`,
-                      bgcolor: isReg ? `${color ?? '#F5A623'}22` : '#E2E8F0',
+                      bgcolor: isReg ? `${color ?? '#F5A623'}22` : 'action.hover',
                       px: 0.75, py: 0.25, borderRadius: 0.5, fontSize: 12,
                       fontWeight: isReg ? 700 : 400, fontFamily: 'var(--font-mono)',
                       transform: isReg ? 'scale(1.1)' : 'scale(1)', transition: 'all 0.2s ease',
@@ -535,7 +535,7 @@ export const EstructurasDinamicasView: React.FC<Props> = ({ onVolver }) => {
                   color="secondary"
                   size="large"
                   fullWidth
-                  sx={{ color: '#fff', fontWeight: 700, mt: 1 }}
+                  sx={{ fontWeight: 700, mt: 1 }}
                   onClick={handleCrear}
                 >
                   Crear Estructura →

@@ -308,10 +308,10 @@ export const HashingView: React.FC<HashingViewProps> = ({ onVolver }) => {
           <Typography variant="caption" sx={{ bgcolor: 'rgba(0,194,168,0.15)', color: 'secondary.main', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
             λ = {factorCarga} ({totalValores} valores)
           </Typography>
-          <Typography variant="caption" sx={{ bgcolor: 'primary.main', color: '#fff', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+          <Typography variant="caption" sx={{ bgcolor: 'primary.main', color: 'primary.contrastText', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
             Hash: {nombreFuncionHash[fHashActiva]}
           </Typography>
-          <Typography variant="caption" sx={{ bgcolor: 'secondary.main', color: '#fff', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+          <Typography variant="caption" sx={{ bgcolor: 'secondary.main', color: 'secondary.contrastText', px: 1.5, py: 0.5, borderRadius: 99, fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
             Colisión: {nombreResolutor[resolActivo]}
           </Typography>
         </Stack>

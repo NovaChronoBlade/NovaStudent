@@ -45,6 +45,7 @@ export function cytoStylesheet(directed: boolean): StylesheetJson {
       style: {
         'background-color': HIGHLIGHT,
         'border-color': '#ffffff',
+        color: CANVAS_BG,
       },
     },
     {

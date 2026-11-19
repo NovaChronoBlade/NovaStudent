@@ -51,17 +51,17 @@ function cellSize(n: number) {
 // Colores por estado (paleta docs/05-diseño-ui.md)
 // ---------------------------------------------------------------------------
 const COLORS: Record<EstadoCelda, { bg: string; text: string; border: string }> = {
-  vacia:       { bg: '#ffffff',  text: '#9AA3B2', border: '#CADCFC' },
-  ocupada:     { bg: '#F4F7FC',  text: '#20263B', border: '#CADCFC' },
+  vacia:       { bg: 'background.paper', text: 'text.secondary', border: 'divider' },
+  ocupada:     { bg: 'background.default', text: 'text.primary', border: 'divider' },
   revisando:   { bg: '#FDE9C8',  text: '#8A5A00', border: '#F5A623' },
-  actual:      { bg: '#1E2761',  text: '#ffffff',  border: '#1E2761' },
-  encontrado:  { bg: '#00C2A8',  text: '#ffffff',  border: '#00C2A8' },
+  actual:      { bg: 'primary.main', text: 'primary.contrastText', border: 'primary.main' },
+  encontrado:  { bg: 'secondary.main', text: 'secondary.contrastText', border: 'secondary.main' },
   eliminando:  { bg: '#FDE8E8',  text: '#9B1C1C', border: '#E02424' },
   desplazando: { bg: '#FEF3C7',  text: '#92400E', border: '#F59E0B' },
-  descartado:  { bg: '#F0F0F0',  text: '#9AA3B2', border: '#e0e0e0' },
-  low:         { bg: '#E8ECF8',  text: '#1E2761',  border: '#1E2761' },
-  high:        { bg: '#E8ECF8',  text: '#1E2761',  border: '#1E2761' },
-  mid:         { bg: '#1E2761',  text: '#ffffff',  border: '#1E2761' },
+  descartado:  { bg: 'action.hover', text: 'text.secondary', border: 'divider' },
+  low:         { bg: 'action.selected', text: 'primary.main', border: 'primary.main' },
+  high:        { bg: 'action.selected', text: 'primary.main', border: 'primary.main' },
+  mid:         { bg: 'primary.main', text: 'primary.contrastText', border: 'primary.main' },
 }
 
 // Número de celdas visibles en cada extremo en modo compacto

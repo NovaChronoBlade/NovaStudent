@@ -216,7 +216,7 @@ export const SearchThemeSelector: React.FC<SearchThemeSelectorProps> = ({
                 sx={{
                   bgcolor: tema.color,
                   '&:hover': { bgcolor: tema.color, opacity: 0.9 },
-                  color: '#fff',
+                  color: (theme) => theme.palette.getContrastText(tema.color),
                   textTransform: 'none',
                   fontWeight: 700,
                 }}
@@ -273,7 +273,7 @@ export const SearchThemeSelector: React.FC<SearchThemeSelectorProps> = ({
                 sx={{
                   bgcolor: tema.color,
                   '&:hover': { bgcolor: tema.color, opacity: 0.9 },
-                  color: '#fff',
+                  color: (theme) => theme.palette.getContrastText(tema.color),
                   textTransform: 'none',
                   fontWeight: 700,
                 }}

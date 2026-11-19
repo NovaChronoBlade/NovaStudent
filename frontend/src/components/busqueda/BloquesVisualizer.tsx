@@ -63,7 +63,7 @@ export const BloquesVisualizer: React.FC<BloqueVisualizerProps> = ({ bloques, ti
                       key={i}
                       sx={{
                         border: `2px solid ${activo ? '#F5A623' : '#CBD5E1'}`,
-                        bgcolor: activo ? '#FFFBEB' : 'background.paper',
+                        bgcolor: activo ? 'rgba(245, 166, 35, 0.12)' : 'background.paper',
                         px: 1, py: 0.5, borderRadius: 1, fontSize: 11,
                         fontWeight: activo ? 700 : 400,
                         transition: 'all 0.2s ease',
@@ -104,7 +104,7 @@ export const BloquesVisualizer: React.FC<BloqueVisualizerProps> = ({ bloques, ti
                       key={idx}
                       sx={{
                         border: `2px solid ${isMatch ? '#10B981' : isElim ? '#E02424' : isComparing ? '#F5A623' : '#94A3B8'}`,
-                        bgcolor: isMatch ? '#D1FAE5' : isElim ? '#FEE2E2' : isComparing ? '#FFFBEB' : '#E2E8F0',
+                        bgcolor: isMatch ? 'rgba(16, 185, 129, 0.15)' : isElim ? 'rgba(224, 36, 36, 0.15)' : isComparing ? 'rgba(245, 166, 35, 0.12)' : 'action.hover',
                         width: 40, height: 40,
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         borderRadius: 1, fontWeight: 700, fontSize: 13,
@@ -152,7 +152,7 @@ export const BloquesVisualizer: React.FC<BloqueVisualizerProps> = ({ bloques, ti
                   key={b.id}
                   sx={{
                     border: `2px solid ${isLoaded ? '#3B82F6' : 'divider'}`,
-                    bgcolor: isLoaded ? '#EFF6FF' : 'background.paper',
+                    bgcolor: isLoaded ? 'action.selected' : 'background.paper',
                     borderRadius: 1.5,
                     p: 1.5,
                     opacity: isLoaded ? 0.8 : 1,

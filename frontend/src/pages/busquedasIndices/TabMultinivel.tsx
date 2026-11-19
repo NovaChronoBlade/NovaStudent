@@ -402,7 +402,7 @@ export const TabMultinivel: React.FC = () => {
                 color="secondary"
                 startIcon={<PlayArrowIcon />}
                 onClick={handleCalcular}
-                sx={{ color: '#ffffff', fontWeight: 700, textTransform: 'none', px: 3 }}
+                sx={{ fontWeight: 700, textTransform: 'none', px: 3 }}
               >
                 Crear Estructura / Calcular
               </Button>
@@ -645,7 +645,7 @@ export const TabMultinivel: React.FC = () => {
           onClose={() => setSnack((prev) => ({ ...prev, open: false }))}
           severity={snack.severidad}
           variant="filled"
-          sx={{ width: '100%', color: '#ffffff' }}
+          sx={{ width: '100%' }}
         >
           {snack.mensaje}
         </Alert>

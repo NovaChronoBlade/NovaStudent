@@ -109,7 +109,7 @@ export const GraphThemeSelector: React.FC<Props> = ({ onSeleccionar, onVolver })
                       height: 52,
                       borderRadius: '50%',
                       bgcolor: tema.color,
-                      color: '#fff',
+                      color: (theme) => theme.palette.getContrastText(tema.color),
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -142,7 +142,7 @@ export const GraphThemeSelector: React.FC<Props> = ({ onSeleccionar, onVolver })
                 sx={{
                   bgcolor: tema.color,
                   '&:hover': { bgcolor: tema.color, opacity: 0.9 },
-                  color: '#fff',
+                  color: (theme) => theme.palette.getContrastText(tema.color),
                   textTransform: 'none',
                   fontWeight: 700,
                 }}

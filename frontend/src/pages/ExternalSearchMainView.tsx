@@ -124,7 +124,7 @@ export const ExternalSearchMainView: React.FC<ExternalSearchMainViewProps> = ({ 
                 sx={{
                   bgcolor: metodo.color,
                   '&:hover': { bgcolor: metodo.color, opacity: 0.9 },
-                  color: '#fff',
+                  color: (theme) => theme.palette.getContrastText(metodo.color),
                   textTransform: 'none',
                   fontWeight: 700,
                 }}

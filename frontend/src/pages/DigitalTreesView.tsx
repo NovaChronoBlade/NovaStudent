@@ -6,6 +6,7 @@ import {
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import HelpOutlinedIcon from '@mui/icons-material/HelpOutlined'
 import AddIcon from '@mui/icons-material/Add'
+import { useTheme, type Theme } from '@mui/material/styles'
 import cytoscape, { type Core, type ElementDefinition } from 'cytoscape'
 
 import { buildDigitalTree, buildRadixTree, type DigitalNode, type RadixNode } from '../algorithms/digitalTrees'
@@ -165,7 +166,7 @@ function edge(source: string, target: string, label: string, color: string): Ele
 }
 
 // Hoja de estilos del árbol
-function treeStylesheet(): cytoscape.StylesheetJson {
+function treeStylesheet({ palette }: Theme): cytoscape.StylesheetJson {
   return [
     {
       selector: 'node',
@@ -173,11 +174,11 @@ function treeStylesheet(): cytoscape.StylesheetJson {
         width: NODE_SIZE,
         height: NODE_SIZE,
         shape: 'ellipse',
-        'background-color': '#ffffff',
-        'border-color': '#1E2761',
+        'background-color': palette.background.paper,
+        'border-color': palette.primary.main,
         'border-width': 4,
         label: 'data(label)',
-        color: '#1E2761',
+        color: palette.text.primary,
         'font-size': 15,
         'font-weight': 900,
         'text-valign': 'center',
@@ -188,7 +189,7 @@ function treeStylesheet(): cytoscape.StylesheetJson {
     },
     {
       selector: 'node.root',
-      style: { 'background-color': '#1E2761', 'border-color': '#F5A623', color: '#ffffff' },
+      style: { 'background-color': palette.primary.main, 'border-color': '#F5A623', color: palette.primary.contrastText },
     },
     {
       selector: 'node.active',
@@ -212,10 +213,10 @@ function treeStylesheet(): cytoscape.StylesheetJson {
         'target-arrow-shape': 'triangle',
         'arrow-scale': 1,
         label: 'data(label)',
-        color: 'data(color)',
+        color: palette.text.primary,
         'font-size': 13,
         'font-weight': 800,
-        'text-background-color': '#ffffff',
+        'text-background-color': palette.background.paper,
         'text-background-opacity': 0.85,
         'text-background-padding': '2px',
         'text-background-shape': 'roundrectangle',
@@ -230,6 +231,7 @@ interface TreeCanvasProps {
 }
 
 const TreeCanvas: React.FC<TreeCanvasProps> = ({ elements }) => {
+  const theme = useTheme()
   const containerRef = useRef<HTMLDivElement>(null)
   const cyRef = useRef<Core | null>(null)
 
@@ -250,7 +252,6 @@ const TreeCanvas: React.FC<TreeCanvasProps> = ({ elements }) => {
     if (!container) return
     const cy = cytoscape({
       container,
-      style: treeStylesheet(),
       minZoom: 0.2,
       maxZoom: 2,
       wheelSensitivity: 0.2,
@@ -263,6 +264,10 @@ const TreeCanvas: React.FC<TreeCanvasProps> = ({ elements }) => {
       cyRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    cyRef.current?.style(treeStylesheet(theme)).update()
+  }, [theme])
 
   useEffect(() => {
     const cy = cyRef.current
@@ -442,7 +447,7 @@ export const DigitalTreesView: React.FC<DigitalTreesViewProps> = ({ tipo, onVolv
 
           <Grid size={{ xs: 12, lg: 8 }}>
             <Card>
-              <Box sx={{ height: 600, bgcolor: '#F8FAFC', borderRadius: 1, overflow: 'hidden' }}>
+              <Box sx={{ height: 600, bgcolor: 'background.default', borderRadius: 1, overflow: 'hidden' }}>
                 {elements.length > 0 ? (
                   <TreeCanvas elements={elements} />
                 ) : (

@@ -535,7 +535,7 @@ export const IndexBlocksDiagram: React.FC<IndexBlocksDiagramProps> = ({
                               px: 1.5,
                               py: 0.6,
                               bgcolor: esBloqueRuta ? 'secondary.main' : 'action.hover',
-                              color: esBloqueRuta ? '#ffffff' : 'text.primary',
+                              color: esBloqueRuta ? 'secondary.contrastText' : 'text.primary',
                               display: 'flex',
                               justifyContent: 'space-between',
                               alignItems: 'center',
@@ -602,7 +602,7 @@ export const IndexBlocksDiagram: React.FC<IndexBlocksDiagramProps> = ({
                                           fontSize: '9.5px',
                                           fontWeight: 700,
                                           bgcolor: esCeldaRuta ? 'secondary.main' : 'action.selected',
-                                          color: esCeldaRuta ? '#ffffff' : 'text.secondary',
+                                          color: esCeldaRuta ? 'secondary.contrastText' : 'text.secondary',
                                         }}
                                       />
                                     </Tooltip>

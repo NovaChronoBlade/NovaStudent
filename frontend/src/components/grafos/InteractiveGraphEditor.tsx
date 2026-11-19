@@ -270,6 +270,7 @@ export function InteractiveGraphEditor({
 
   return (
     <Box
+      onContextMenuCapture={(event) => event.preventDefault()}
       sx={{
         height,
         bgcolor: CANVAS_BG,

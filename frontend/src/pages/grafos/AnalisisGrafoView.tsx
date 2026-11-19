@@ -44,7 +44,7 @@ function textoPolinomio(coeficientes: bigint[]): string {
   return terminos.join('') || '0'
 }
 
-function ResultadoAnalisis({ resultado, grafo, modo }: { resultado: Resultado; grafo: EditorGrafo; modo: Modo }) {
+function ResultadoAnalisis({ resultado, grafo, posiciones, modo }: { resultado: Resultado; grafo: EditorGrafo; posiciones: Posiciones; modo: Modo }) {
   const [paso, setPaso] = useState(0)
   if (resultado.tipo === 'color') {
     const { numero, colores, combinaciones, polinomio } = resultado.datos
@@ -58,7 +58,7 @@ function ResultadoAnalisis({ resultado, grafo, modo }: { resultado: Resultado; g
           ? <Typography sx={{ overflowWrap: 'anywhere' }}>Polinomio cromático · P(k) = {textoPolinomio(polinomio)}</Typography>
           : <Alert severity="info">El polinomio cromático superó el límite de búsqueda exacta.</Alert>)}
         {combinaciones !== undefined && <Typography>P({numero}) = {combinaciones.toString()} coloraciones</Typography>}
-        <GraphCanvas grafo={grafoCanvas(grafo)} coloresVertices={esAristas ? undefined : paleta} coloresAristas={esAristas ? paleta : undefined} />
+        <GraphCanvas grafo={grafoCanvas(grafo)} posiciones={posiciones} coloresVertices={esAristas ? undefined : paleta} coloresAristas={esAristas ? paleta : undefined} />
         <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
           {Array.from({ length: numero }, (_, i) => {
             const clase = [...colores].filter(([, color]) => color === i).map(([id]) => id)
@@ -79,7 +79,7 @@ function ResultadoAnalisis({ resultado, grafo, modo }: { resultado: Resultado; g
     return (
       <Stack spacing={2}>
         <Typography>{centro.length === 1 ? 'Centro' : 'Bicentro'} = {'{'}{centro.join(', ')}{'}'}</Typography>
-        <GraphCanvas grafo={grafoCanvas(actual)} coloresVertices={new Map(resaltados.map(v => [v, '#0B8043']))} />
+        <GraphCanvas grafo={grafoCanvas(actual)} posiciones={posiciones} coloresVertices={new Map(resaltados.map(v => [v, '#0B8043']))} />
         <Typography aria-live="polite">{paso < pasos.length ? `Poda ${paso + 1}. Hojas que se retiran: ${resaltados.join(', ')}` : 'Vértices centrales restantes'}</Typography>
         <Stack direction="row" spacing={1}>
           <Button disabled={paso === 0} onClick={() => setPaso(paso - 1)}>Anterior</Button>
@@ -100,6 +100,7 @@ function ResultadoAnalisis({ resultado, grafo, modo }: { resultado: Resultado; g
         <Typography>Peso mínimo = {pesoTotal(resultado.datos)}</Typography>
         <GraphCanvas
           grafo={grafoCanvas(grafo)}
+          posiciones={posiciones}
           coloresAristas={colores}
           etiquetasAristas={new Map(grafo.aristas.map(a => [a.id, String(a.peso ?? 1)]))}
         />
@@ -208,7 +209,7 @@ function EspacioAnalisis({ modo }: { modo: Modo }) {
         <Card>
           <CardContent>
             <Typography variant="h6" gutterBottom>Resultado</Typography>
-            <ResultadoAnalisis key={revision} resultado={resultado} grafo={grafos[0]} modo={modo} />
+            <ResultadoAnalisis key={revision} resultado={resultado} grafo={grafos[0]} posiciones={posiciones[0]} modo={modo} />
           </CardContent>
         </Card>
       )}

@@ -19,7 +19,7 @@
  */
 import ArchivosGrafo from '../../components/grafos/ArchivosGrafo'
 import { aGrafoEditor, aGrafoOperaciones } from '../../algorithms/grafosPersistencia'
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   Box,
@@ -82,13 +82,13 @@ function fmtAristas(set: Arista[]): string {
 
 // Lista de conjuntos con etiqueta tipo C₁, C₂... ------------------------------
 type ElementoConjunto = string | Arista
-type SeleccionarConjunto = (elementos: ElementoConjunto[]) => void
-type ResultadoProps = { grafo: Grafo; onSeleccionar: SeleccionarConjunto }
+type SeleccionConjunto = { id: string; elementos: ElementoConjunto[] }
+type ControlesConjunto = { seleccionado?: string; onSeleccionar: (seleccion: SeleccionConjunto) => void }
+type ResultadoProps = ControlesConjunto & { grafo: Grafo }
 
-function ListaConjuntos({ prefijo, items, onSeleccionar }: {
+function ListaConjuntos({ prefijo, items, seleccionado, onSeleccionar }: ControlesConjunto & {
   prefijo: string
   items: ElementoConjunto[][]
-  onSeleccionar: SeleccionarConjunto
 }) {
   const [pagina, setPagina] = useState(0)
   const inicio = pagina * 25
@@ -101,14 +101,25 @@ function ListaConjuntos({ prefijo, items, onSeleccionar }: {
   }
   return (
     <Stack spacing={0.3} sx={{ mt: 0.5 }}>
-      {items.slice(inicio, inicio + 25).map((elementos, i) => (
-        <Button key={inicio + i} size="small" onClick={() => onSeleccionar(elementos)}
-          sx={{ justifyContent: 'flex-start', textAlign: 'left', textTransform: 'none', fontFamily: 'var(--font-mono)' }}>
-          <span>{prefijo}{items.length > 1 ? <sub>{inicio + i + 1}</sub> : null} = {
-            typeof elementos[0] === 'string' ? fmtVertices(elementos as string[]) : fmtAristas(elementos as Arista[])
-          }</span>
-        </Button>
-      ))}
+      {items.slice(inicio, inicio + 25).map((elementos, i) => {
+        const numero = inicio + i + 1
+        const id = `${prefijo}-${numero}`
+        const activo = seleccionado === id
+        return (
+          <Button
+            key={id}
+            size="small"
+            variant={activo ? 'contained' : 'text'}
+            aria-pressed={activo}
+            onClick={() => onSeleccionar({ id, elementos })}
+            sx={{ justifyContent: 'flex-start', textAlign: 'left', textTransform: 'none', fontFamily: 'var(--font-mono)' }}
+          >
+            <span>{prefijo}{items.length > 1 ? <sub>{numero}</sub> : null} = {
+              typeof elementos[0] === 'string' ? fmtVertices(elementos as string[]) : fmtAristas(elementos as Arista[])
+            }</span>
+          </Button>
+        )
+      })}
       {items.length > 25 && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <Button size="small" disabled={!pagina} onClick={() => setPagina(pagina - 1)}>Anterior</Button>
@@ -162,68 +173,68 @@ function NotacionGrafo({ grafo }: { grafo: Grafo }) {
 // ---------------------------------------------------------------------------
 // Resultado por tema
 // ---------------------------------------------------------------------------
-function ResultadoIndependencia({ grafo, onSeleccionar }: ResultadoProps) {
+function ResultadoIndependencia({ grafo, ...controles }: ResultadoProps) {
   const r = useMemo(() => analizarIndependencia(grafo), [grafo])
   return (
     <Box>
       <SeccionResultado titulo="Conjuntos independientes (vértices)">
-        <ListaConjuntos prefijo="C" items={r.vertices.todos} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="C" items={r.vertices.todos} {...controles} />
       </SeccionResultado>
       <SeccionResultado titulo={`Número de independencia: ${r.vertices.numeroIndependencia}`}>
         <Typography variant="caption" color="text.secondary">
           Conjuntos independientes de mayor tamaño
         </Typography>
-        <ListaConjuntos prefijo="Cmax" items={r.vertices.maximos} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="Cmax" items={r.vertices.maximos} {...controles} />
       </SeccionResultado>
       <SeccionResultado titulo="Conjuntos independientes maximales">
-        <ListaConjuntos prefijo="Cmaxi" items={r.vertices.maximales} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="Cmaxi" items={r.vertices.maximales} {...controles} />
       </SeccionResultado>
 
       <Divider sx={{ my: 1.5 }} />
 
       <SeccionResultado titulo="Conjuntos independientes (aristas / pareamientos)">
-        <ListaConjuntos prefijo="M" items={r.aristas.todos} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="M" items={r.aristas.todos} {...controles} />
       </SeccionResultado>
       <SeccionResultado titulo={`Número de pareamiento: ${r.aristas.numeroPareamiento}`}>
         <Typography variant="caption" color="text.secondary">
           Pareamientos máximos
         </Typography>
-        <ListaConjuntos prefijo="Mmax" items={r.aristas.maximos} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="Mmax" items={r.aristas.maximos} {...controles} />
       </SeccionResultado>
       <SeccionResultado titulo="Pareamientos maximales">
-        <ListaConjuntos prefijo="Mmaxi" items={r.aristas.maximales} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="Mmaxi" items={r.aristas.maximales} {...controles} />
       </SeccionResultado>
     </Box>
   )
 }
 
-function ResultadoDominancia({ grafo, onSeleccionar }: ResultadoProps) {
+function ResultadoDominancia({ grafo, ...controles }: ResultadoProps) {
   const r = useMemo(() => analizarDominancia(grafo), [grafo])
   return (
     <Box>
       <SeccionResultado titulo="Conjuntos dominantes">
-        <ListaConjuntos prefijo="Cd" items={r.dominantes} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="Cd" items={r.dominantes} {...controles} />
       </SeccionResultado>
       <SeccionResultado titulo={`Número de dominación: ${r.numeroDominacion}`}>
         <Typography variant="caption" color="text.secondary">
           Conjuntos dominantes mínimos
         </Typography>
-        <ListaConjuntos prefijo="Cdmin" items={r.minimos} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="Cdmin" items={r.minimos} {...controles} />
       </SeccionResultado>
       <SeccionResultado titulo="Conjuntos dominantes independientes">
-        <ListaConjuntos prefijo="Cdind" items={r.independientes} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="Cdind" items={r.independientes} {...controles} />
       </SeccionResultado>
       <SeccionResultado titulo="Conjuntos dominantes conexos">
-        <ListaConjuntos prefijo="Cdcon" items={r.conexos} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="Cdcon" items={r.conexos} {...controles} />
       </SeccionResultado>
       <SeccionResultado titulo="Conjunto dominante máximo">
-        <ListaConjuntos prefijo="Cdmax" items={[r.maximo]} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="Cdmax" items={[r.maximo]} {...controles} />
       </SeccionResultado>
     </Box>
   )
 }
 
-function ResultadoPareamiento({ grafo, onSeleccionar }: ResultadoProps) {
+function ResultadoPareamiento({ grafo, ...controles }: ResultadoProps) {
   const r = useMemo(() => analizarPareamiento(grafo), [grafo])
   const saturados = useMemo(() => {
     const s = new Set<string>()
@@ -237,20 +248,20 @@ function ResultadoPareamiento({ grafo, onSeleccionar }: ResultadoProps) {
   return (
     <Box>
       <SeccionResultado titulo="Pareamientos posibles">
-        <ListaConjuntos prefijo="M" items={r.todos} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="M" items={r.todos} {...controles} />
       </SeccionResultado>
       <SeccionResultado titulo={`Tamaño máximo de pareamiento: ${r.tamanoMaximo}`}>
         <Typography variant="caption" color="text.secondary">
           Pareamientos máximos
         </Typography>
-        <ListaConjuntos prefijo="Mmax" items={r.maximos} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="Mmax" items={r.maximos} {...controles} />
       </SeccionResultado>
       <SeccionResultado titulo="Pareamientos maximales">
-        <ListaConjuntos prefijo="Mmaxi" items={r.maximales} onSeleccionar={onSeleccionar} />
+        <ListaConjuntos prefijo="Mmaxi" items={r.maximales} {...controles} />
       </SeccionResultado>
       <SeccionResultado titulo="Pareamientos perfectos">
         {r.perfectos.length ? (
-          <ListaConjuntos prefijo="Mperf" items={r.perfectos} onSeleccionar={onSeleccionar} />
+          <ListaConjuntos prefijo="Mperf" items={r.perfectos} {...controles} />
         ) : (
           <Typography variant="body2" color="text.secondary">
             No existe pareamiento perfecto.
@@ -285,12 +296,20 @@ interface PanelProps {
 }
 
 function PanelConjunto({ tema, estado, onEstado, onMensaje }: PanelProps) {
-  const [seleccion, setSeleccion] = useState<{ grafo: Grafo; elementos: ElementoConjunto[] }>()
+  const [seleccion, setSeleccion] = useState<SeleccionConjunto & { grafo: Grafo }>()
+  const grafoResultadoRef = useRef<HTMLDivElement>(null)
 
-  const resaltar: SeleccionarConjunto = elementos => {
-    if (estado.aplicado) setSeleccion({ grafo: estado.aplicado, elementos })
+  useEffect(() => {
+    if (!seleccion) return
+    const movimientoReducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    grafoResultadoRef.current?.scrollIntoView({ behavior: movimientoReducido ? 'instant' : 'smooth', block: 'start' })
+  }, [seleccion])
+
+  const resaltar = (conjunto: SeleccionConjunto) => {
+    if (estado.aplicado) setSeleccion({ ...conjunto, grafo: estado.aplicado })
   }
-  const elementos = seleccion && seleccion.grafo === estado.aplicado ? seleccion.elementos : undefined
+  const seleccionActiva = seleccion?.grafo === estado.aplicado ? seleccion : undefined
+  const elementos = seleccionActiva?.elementos
 
   const handleChange = (g: Grafo) => {
     onEstado((prev) => ({ ...prev, grafo: g, aplicado: null }))
@@ -368,17 +387,20 @@ function PanelConjunto({ tema, estado, onEstado, onMensaje }: PanelProps) {
               <>
                 <NotacionGrafo grafo={estado.aplicado} />
                 {elementos && (
-                  <GraphCanvas
-                    grafo={estado.aplicado}
-                    height={240}
-                    coloresVertices={new Map(elementos.flatMap(e =>
-                      (typeof e === 'string' ? [e] : [e.inicio, e.fin]).map(v => [v, '#0B8043'] as const)))}
-                    coloresAristas={new Map(elementos.flatMap(e => typeof e === 'string' ? [] : [[e.nombre, '#0B8043'] as const]))}
-                  />
+                  <Box ref={grafoResultadoRef} sx={{ scrollMarginTop: 16 }}>
+                    <GraphCanvas
+                      grafo={estado.aplicado}
+                      posiciones={estado.posiciones}
+                      height={240}
+                      coloresVertices={new Map(elementos.flatMap(e =>
+                        (typeof e === 'string' ? [e] : [e.inicio, e.fin]).map(v => [v, '#0B8043'] as const)))}
+                      coloresAristas={new Map(elementos.flatMap(e => typeof e === 'string' ? [] : [[e.nombre, '#0B8043'] as const]))}
+                    />
+                  </Box>
                 )}
-                {tema === 'independencia' && <ResultadoIndependencia grafo={estado.aplicado} onSeleccionar={resaltar} />}
-                {tema === 'dominancia' && <ResultadoDominancia grafo={estado.aplicado} onSeleccionar={resaltar} />}
-                {tema === 'pareamiento' && <ResultadoPareamiento grafo={estado.aplicado} onSeleccionar={resaltar} />}
+                {tema === 'independencia' && <ResultadoIndependencia grafo={estado.aplicado} seleccionado={seleccionActiva?.id} onSeleccionar={resaltar} />}
+                {tema === 'dominancia' && <ResultadoDominancia grafo={estado.aplicado} seleccionado={seleccionActiva?.id} onSeleccionar={resaltar} />}
+                {tema === 'pareamiento' && <ResultadoPareamiento grafo={estado.aplicado} seleccionado={seleccionActiva?.id} onSeleccionar={resaltar} />}
               </>
             ) : (
               <Typography variant="body2" color="text.secondary">

@@ -488,7 +488,7 @@ function modoDistancias(g: GrafoPeso): SalidaMatriz {
   const resumen = [
     `Diámetro: ${fmtInf(diametro)}`,
     `Radio: ${fmtInf(radio)}`,
-    'Centro: ' + (centro.length ? '{' + centro.join(', ') + '}' : 'indefinido'),
+    `${centro.length === 2 ? 'Bicentro' : 'Centro'}: ${centro.length ? `{${centro.join(', ')}}` : 'indefinido'}`,
     'Mediana: ' + (mediana.length ? '{' + mediana.join(', ') + '}' : 'indefinida'),
     `Cintura: ${cintura === null ? 'no existe circuito' : `${cintura} aristas`}`,
   ]
@@ -603,7 +603,7 @@ export function calcularMatrizPeso(g: GrafoPeso, modo: ModoPeso): SalidaMatriz {
 export type ModoSimple = 'incidencia' | 'adyacencia'
 
 export const DESCRIPCION_SIMPLE: Record<ModoSimple, string> = {
-  incidencia: 'Relaciona vértices (filas) contra aristas (columnas). En grafos dirigidos usa +1 (sale) y −1 (entra).',
+  incidencia: 'Muestra la incidencia con filas por vértice y con filas por arista. En grafos dirigidos usa +1 en el origen y −1 en el destino.',
   adyacencia:
     'Genera la matriz de adyacencia de vértices y la matriz de adyacencia de aristas. La matriz de vértices usa filas como origen y columnas como destino. La matriz dirigida de aristas usa signos según la incidencia compartida.',
 }
@@ -633,7 +633,7 @@ function matrizIncidencia(g: GrafoSimple): MatrizResultado {
       return s === 1 ? '1' : s === -1 ? '-1' : '0'
     }),
   )
-  return { titulo: 'Matriz de incidencia', filas, columnas, celdas }
+  return { titulo: 'Matriz de incidencia de vértices', filas, columnas, celdas }
 }
 
 function matrizAdyacenciaVertices(g: GrafoSimple): MatrizResultado {
@@ -681,7 +681,14 @@ function matrizAdyacenciaAristas(g: GrafoSimple): MatrizResultado {
 export function calcularMatrizSimple(g: GrafoSimple, modo: ModoSimple): SalidaMatriz {
   if (!g.vertices.length) throw new Error('Ingrese al menos un vértice.')
   if (modo === 'incidencia') {
-    return { resumen: [], matrices: [matrizIncidencia(g)] }
+    const vertices = matrizIncidencia(g)
+    const aristas: MatrizResultado = {
+      titulo: 'Matriz de incidencia de aristas',
+      filas: vertices.columnas,
+      columnas: vertices.filas,
+      celdas: vertices.columnas.map((_, i) => vertices.celdas.map((fila) => fila[i])),
+    }
+    return { resumen: [], matrices: [vertices, aristas] }
   }
   return {
     resumen: [],

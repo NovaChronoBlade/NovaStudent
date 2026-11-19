@@ -9,6 +9,7 @@ import cytoscape, { type Core } from 'cytoscape'
 import { Box, Typography } from '@mui/material'
 import { CANVAS_BG, cytoStylesheet, layoutAuto } from './cytoStyle'
 import type { Grafo } from '../../algorithms/grafosOperaciones'
+import type { Posiciones } from './InteractiveDirectedGraphEditor'
 
 // Colores para las conexiones generadas por la operación "suma".
 const PALETA_SUMA = [
@@ -18,6 +19,7 @@ const PALETA_SUMA = [
 
 export interface GraphCanvasProps {
   grafo: Grafo
+  posiciones?: Posiciones
   /** Colorea las conexiones añadidas por la operación "suma". */
   colorearSuma?: boolean
   /** Dibuja flechas (grafo dirigido). */
@@ -32,6 +34,7 @@ export interface GraphCanvasProps {
 
 interface GraphCanvasViewerProps {
   grafo: Grafo
+  posiciones?: Posiciones
   colorearSuma: boolean
   dirigido: boolean
   height: number
@@ -42,6 +45,7 @@ interface GraphCanvasViewerProps {
 
 function GraphCanvasViewer({
   grafo,
+  posiciones,
   colorearSuma,
   dirigido,
   height,
@@ -101,11 +105,26 @@ function GraphCanvasViewer({
       (a) => verticesSet.has(a.inicio) && verticesSet.has(a.fin),
     )
 
+    const ubicados = new Map(verticesUnicos.flatMap((v) => {
+      const punto = posiciones && Object.hasOwn(posiciones, v) ? posiciones[v] : undefined
+      return punto && Number.isFinite(punto.x) && Number.isFinite(punto.y) ? [[v, punto] as const] : []
+    }))
+    const puntos = [...ubicados.values()]
+    const derecha = puntos.reduce((max, p) => Math.max(max, p.x), -Infinity)
+    const arriba = puntos.reduce((min, p) => Math.min(min, p.y), Infinity)
+    let sinPosicion = 0
+
     cy.batch(() => {
       verticesUnicos.forEach((v) => {
+        let position = ubicados.get(v)
+        if (!position && ubicados.size) {
+          position = { x: derecha + 120 * (1 + sinPosicion % 5), y: arriba + 110 * Math.floor(sinPosicion / 5) }
+          sinPosicion += 1
+        }
         cy.add({
           group: 'nodes',
           data: { id: v, label: v },
+          position: position && { ...position },
         })
         const color = coloresVertices?.get(v)
         if (color) cy.getElementById(v).style('background-color', color)
@@ -140,11 +159,7 @@ function GraphCanvasViewer({
       })
     })
 
-    const layout = cy.layout({
-      ...layoutAuto,
-      directed: dirigido,
-    })
-    layout.run()
+    if (!ubicados.size) cy.layout({ ...layoutAuto, directed: dirigido }).run()
     cy.fit(undefined, 30)
 
     const rafId = window.requestAnimationFrame(() => {
@@ -173,7 +188,7 @@ function GraphCanvasViewer({
     }
     // `firma` serializa vertices y aristas para detectar cambios reales de topología
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firma, dirigido, colorearSuma, coloresVertices, coloresAristas, etiquetasAristas])
+  }, [firma, posiciones, dirigido, colorearSuma, coloresVertices, coloresAristas, etiquetasAristas])
 
   return (
     <Box
@@ -194,6 +209,7 @@ function GraphCanvasViewer({
 
 export function GraphCanvas({
   grafo,
+  posiciones,
   colorearSuma = false,
   dirigido = false,
   vacioLabel = 'Sin vértices para visualizar',
@@ -226,6 +242,7 @@ export function GraphCanvas({
   return (
     <GraphCanvasViewer
       grafo={grafo}
+      posiciones={posiciones}
       colorearSuma={colorearSuma}
       dirigido={dirigido}
       height={height}

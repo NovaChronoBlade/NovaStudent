@@ -5,7 +5,7 @@
  *   - Con peso:  distancias (Floyd, radio, diámetro, centro, mediana, cintura),
  *                circuitos simples, circuitos fundamentales (Kruskal, cuerdas),
  *                cortes minimales y cortes fundamentales (ramas).
- *   - Sin peso:  matriz de incidencia y matrices de adyacencia (vértices y aristas),
+ *   - Sin peso:  matrices de incidencia de vértices y aristas,
  *                con soporte para grafos dirigidos y no dirigidos.
  *
  * Construcción MANUAL interactiva sobre el lienzo (InteractiveDirectedGraphEditor):
@@ -60,7 +60,6 @@ import {
   type GrafoSimple,
   type MatrizResultado,
   type ModoPeso,
-  type ModoSimple,
   type SalidaMatriz,
 } from '../../algorithms/grafosMatrices'
 
@@ -441,7 +440,7 @@ function ConPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
                     <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block', mb: 0.5 }}>
                       ARISTAS RESALTADAS (★)
                     </Typography>
-                    <GraphCanvas grafo={grafoCanvasResultado} dirigido={dirigido} height={240} vacioLabel="" />
+                    <GraphCanvas grafo={grafoCanvasResultado} posiciones={posiciones} dirigido={dirigido} height={240} vacioLabel="" />
                   </Box>
                 )}
 
@@ -464,11 +463,6 @@ function ConPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
 // ---------------------------------------------------------------------------
 // Sub-vista 2: Grafos SIN peso
 // ---------------------------------------------------------------------------
-const MODOS_SIMPLE: { value: ModoSimple; label: string }[] = [
-  { value: 'incidencia', label: 'Matriz de incidencia' },
-  { value: 'adyacencia', label: 'Matrices de adyacencia (vértices y aristas)' },
-]
-
 const GRAFO_SIMPLE_INICIAL_EDITOR: EditorGrafo = {
   vertices: ['A', 'B', 'C', 'D'],
   aristas: [
@@ -490,7 +484,6 @@ function SinPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
   const [grafo, setGrafo] = useState<EditorGrafo>(GRAFO_SIMPLE_INICIAL_EDITOR)
   const [posiciones, setPosiciones] = useState<Posiciones>(POSICIONES_SIMPLE_INICIAL)
   const [dirigido, setDirigido] = useState<boolean>(false)
-  const [modo, setModo] = useState<ModoSimple>('incidencia')
   const [resultado, setResultado] = useState<SalidaMatriz | null>(null)
 
   const handleChange = (g: EditorGrafo) => {
@@ -522,7 +515,7 @@ function SinPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
 
   const calcular = () => {
     try {
-      const res = calcularMatrizSimple(grafoSimple, modo)
+      const res = calcularMatrizSimple(grafoSimple, 'incidencia')
       setResultado(res)
       onMensaje(null)
     } catch (e) {
@@ -590,24 +583,6 @@ function SinPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
             </Typography>
 
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 1.5, alignItems: { sm: 'center' } }}>
-              <FormControl size="small" fullWidth>
-                <InputLabel>Modo de análisis</InputLabel>
-                <Select
-                  label="Modo de análisis"
-                  value={modo}
-                  onChange={(e) => {
-                    setModo(e.target.value as ModoSimple)
-                    setResultado(null)
-                  }}
-                >
-                  {MODOS_SIMPLE.map((m) => (
-                    <MenuItem key={m.value} value={m.value}>
-                      {m.label}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-
               <FormControlLabel
                 control={
                   <Switch
@@ -622,7 +597,7 @@ function SinPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
             </Stack>
 
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              {DESCRIPCION_SIMPLE[modo]}
+              {DESCRIPCION_SIMPLE.incidencia}
             </Typography>
 
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -739,7 +714,7 @@ export const MatricesView: React.FC<MatricesViewProps> = ({ onVolver }) => {
           Matrices de Grafos
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Construye el grafo y analiza sus matrices asociadas: distancias mínimas (Floyd), circuitos, cortes, incidencia y adyacencia.
+          Construye el grafo y analiza sus matrices de distancias mínimas (Floyd), circuitos, cortes e incidencia.
         </Typography>
       </Box>
 

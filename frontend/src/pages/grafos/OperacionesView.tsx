@@ -9,7 +9,7 @@
  *   - Clic en vacío -> nuevo vértice (autonombrado).
  *   - Arrastrar nodo a nodo -> nueva arista (autonombrada).
  *   - Clic derecho -> renombrar / eliminar vértice o arista.
- * El grafo resultante se muestra con GraphCanvas (solo lectura, autolayout).
+ * El grafo resultante reutiliza las posiciones del editor cuando tiene vértices de origen.
  */
 import ArchivosGrafo from '../../components/grafos/ArchivosGrafo'
 import { aGrafoEditor, aGrafoOperaciones } from '../../algorithms/grafosPersistencia'
@@ -271,7 +271,7 @@ function UnGrafoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
             <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
               GRAFO RESULTANTE
             </Typography>
-            <GraphCanvas grafo={resultado} vacioLabel="Ejecute una operación" height={300} />
+            <GraphCanvas grafo={resultado} posiciones={pos} vacioLabel="Ejecute una operación" height={300} />
           </Box>
         </Box>
       </Grid>
@@ -292,6 +292,38 @@ const OPS_DOS: { value: OperacionDosGrafos; label: string }[] = [
   { value: 'composicion', label: 'Composición' },
 ]
 
+function posicionesResultadoDosGrafos(
+  resultado: Grafo, operacion: OperacionDosGrafos,
+  g1: Grafo, pos1: Posiciones, g2: Grafo, pos2: Posiciones,
+): Posiciones | undefined {
+  if (operacion === 'producto_cartesiano' || operacion === 'producto_tensorial' || operacion === 'composicion') return undefined
+
+  const nombres = new Set(resultado.vertices)
+  const porOrigen = (vertices: string[], posiciones: Posiciones, nombresSalida: string[]) =>
+    vertices.flatMap((v, i) => {
+      const nombre = nombresSalida[i]
+      return nombres.has(nombre) && Object.hasOwn(posiciones, v) ? [[nombre, posiciones[v]] as const] : []
+    })
+
+  // La suma conserva el orden de cada entrada al renombrar los vértices repetidos.
+  const esSuma = operacion === 'suma'
+  const puntos1 = porOrigen(g1.vertices, pos1, esSuma ? resultado.vertices.slice(0, g1.vertices.length) : g1.vertices)
+  const puntos2 = porOrigen(g2.vertices, pos2, esSuma ? resultado.vertices.slice(g1.vertices.length) : g2.vertices)
+  const enPrimerGrafo = new Set(puntos1.map(([v]) => v))
+  const exclusivos = puntos2.filter(([v]) => !enPrimerGrafo.has(v))
+
+  if (puntos1.length && exclusivos.length) {
+    const derecha = Math.max(...puntos1.map(([, p]) => p.x))
+    const izquierda = Math.min(...exclusivos.map(([, p]) => p.x))
+    const haySolapamiento = exclusivos.some(([, p]) => puntos1.some(([, q]) =>
+      Math.abs(p.x - q.x) < 60 && Math.abs(p.y - q.y) < 60))
+    if (haySolapamiento) {
+      return Object.fromEntries([...puntos1, ...exclusivos.map(([v, p]) => [v, { x: p.x + derecha - izquierda + 120, y: p.y }] as const)])
+    }
+  }
+  return Object.fromEntries([...puntos1, ...exclusivos])
+}
+
 function DosGrafosPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
   const [g1, setG1] = useState<Grafo>(grafoVacio())
   const [g2, setG2] = useState<Grafo>(grafoVacio())
@@ -299,10 +331,16 @@ function DosGrafosPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
   const [pos2, setPos2] = useState<Posiciones>({})
   const [resultado, setResultado] = useState<Grafo>(grafoVacio())
   const [op, setOp] = useState<OperacionDosGrafos>('union')
+  const [operacionAplicada, setOperacionAplicada] = useState(op)
+  const posicionesResultado = useMemo(
+    () => posicionesResultadoDosGrafos(resultado, operacionAplicada, g1, pos1, g2, pos2),
+    [resultado, operacionAplicada, g1, pos1, g2, pos2],
+  )
 
   const operar = () => {
     try {
       setResultado(operarDosGrafos(g1, g2, op))
+      setOperacionAplicada(op)
       onMensaje(null)
     } catch (e) {
       onMensaje({ tipo: 'warning', texto: (e as Error).message })
@@ -421,7 +459,7 @@ function DosGrafosPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
           <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
             GRAFO RESULTANTE
           </Typography>
-          <GraphCanvas grafo={resultado} colorearSuma={op === 'suma'} vacioLabel="Ejecute una operación" height={340} />
+          <GraphCanvas grafo={resultado} posiciones={posicionesResultado} colorearSuma={operacionAplicada === 'suma'} vacioLabel="Ejecute una operación" height={340} />
         </Box>
       </Grid>
     </Grid>

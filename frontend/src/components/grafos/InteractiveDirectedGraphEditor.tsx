@@ -118,9 +118,10 @@ export function InteractiveDirectedGraphEditor({
 
   // --- Inicialización única de Cytoscape ---
   useEffect(() => {
-    if (!containerRef.current) return
+    const container = containerRef.current
+    if (!container) return
     const cy = cytoscape({
-      container: containerRef.current,
+      container,
       style: cytoStylesheet(dirigidoRef.current),
       minZoom: 0.3,
       maxZoom: 2.5,
@@ -189,7 +190,11 @@ export function InteractiveDirectedGraphEditor({
       setMenu({ tipo: 'arista', id: (evt.target as EdgeSingular).data('edgeId'), x: oe.clientX, y: oe.clientY })
     })
 
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => cy.resize())
+    resize?.observe(container)
+
     return () => {
+      resize?.disconnect()
       cy.destroy()
       cyRef.current = null
     }

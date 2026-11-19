@@ -3,7 +3,7 @@
  *
  * Flujo:
  *   1. GraphThemeSelector: tarjetas de temas (Operaciones, Algoritmos, Coloreado…).
- *   2. Al elegir "Operaciones" -> OperacionesView (con botón volver al selector).
+ *   2. Abre la vista del tema elegido, con botón para volver al selector.
  *
  * Mismo patrón de navegación que SearchModule.
  */
@@ -12,6 +12,8 @@ import { GraphThemeSelector, type TemaGrafo } from './GraphThemeSelector'
 import { OperacionesView } from './OperacionesView'
 import { AlgoritmosView } from './AlgoritmosView'
 import { MatricesView } from './MatricesView'
+import AnalisisGrafoView from './AnalisisGrafoView'
+import ConjuntosView from './ConjuntosView'
 
 interface GraphModuleProps {
   onVolverAlInicio: () => void
@@ -36,8 +38,11 @@ export const GraphModule: React.FC<GraphModuleProps> = ({ onVolverAlInicio }) =>
     return <MatricesView onVolver={() => setTema(null)} />
   }
 
-  // Temas aún no implementados (el selector los marca como "Próximamente").
-  return <GraphThemeSelector onSeleccionar={setTema} onVolver={onVolverAlInicio} />
+  if (tema === 'coloreado' || tema === 'arboles') {
+    return <AnalisisGrafoView tema={tema} onVolver={() => setTema(null)} />
+  }
+
+  return <ConjuntosView onVolver={() => setTema(null)} />
 }
 
 export default GraphModule

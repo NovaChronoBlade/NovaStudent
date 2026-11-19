@@ -25,6 +25,9 @@ export interface GraphCanvasProps {
   /** Mensaje cuando el grafo está vacío. */
   vacioLabel?: string
   height?: number
+  coloresVertices?: ReadonlyMap<string, string>
+  coloresAristas?: ReadonlyMap<string, string>
+  etiquetasAristas?: ReadonlyMap<string, string>
 }
 
 interface GraphCanvasViewerProps {
@@ -32,6 +35,9 @@ interface GraphCanvasViewerProps {
   colorearSuma: boolean
   dirigido: boolean
   height: number
+  coloresVertices?: ReadonlyMap<string, string>
+  coloresAristas?: ReadonlyMap<string, string>
+  etiquetasAristas?: ReadonlyMap<string, string>
 }
 
 function GraphCanvasViewer({
@@ -39,6 +45,9 @@ function GraphCanvasViewer({
   colorearSuma,
   dirigido,
   height,
+  coloresVertices,
+  coloresAristas,
+  etiquetasAristas,
 }: GraphCanvasViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const cyRef = useRef<Core | null>(null)
@@ -98,6 +107,8 @@ function GraphCanvasViewer({
           group: 'nodes',
           data: { id: v, label: v },
         })
+        const color = coloresVertices?.get(v)
+        if (color) cy.getElementById(v).style('background-color', color)
       })
 
       aristasVisibles.forEach((a, i) => {
@@ -110,7 +121,7 @@ function GraphCanvasViewer({
             id: edgeId,
             source: a.inicio,
             target: a.fin,
-            label: a.nombre,
+            label: etiquetasAristas?.get(a.nombre) ?? a.nombre,
             loop: a.inicio === a.fin,
           },
           classes: esSuma ? 'suma' : undefined,
@@ -123,6 +134,8 @@ function GraphCanvasViewer({
             'target-arrow-color': color,
           })
         }
+        const color = coloresAristas?.get(a.nombre)
+        if (color) cy.getElementById(edgeId).style('line-color', color)
       })
     })
 
@@ -159,7 +172,7 @@ function GraphCanvasViewer({
     }
     // `firma` serializa vertices y aristas para detectar cambios reales de topología
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firma, dirigido, colorearSuma])
+  }, [firma, dirigido, colorearSuma, coloresVertices, coloresAristas, etiquetasAristas])
 
   return (
     <Box
@@ -184,6 +197,9 @@ export function GraphCanvas({
   dirigido = false,
   vacioLabel = 'Sin vértices para visualizar',
   height = 320,
+  coloresVertices,
+  coloresAristas,
+  etiquetasAristas,
 }: GraphCanvasProps) {
   if (!grafo.vertices.length) {
     return (
@@ -212,6 +228,9 @@ export function GraphCanvas({
       colorearSuma={colorearSuma}
       dirigido={dirigido}
       height={height}
+      coloresVertices={coloresVertices}
+      coloresAristas={coloresAristas}
+      etiquetasAristas={etiquetasAristas}
     />
   )
 }

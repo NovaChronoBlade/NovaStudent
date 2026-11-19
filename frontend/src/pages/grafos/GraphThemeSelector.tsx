@@ -1,7 +1,6 @@
 /**
  * GraphThemeSelector — selector de temas del Módulo de Grafos.
  * Mismo patrón visual que SearchThemeSelector (Búsquedas Internas).
- * Por ahora sólo "Operaciones" está habilitado; el resto se marca "Próximamente".
  */
 import React from 'react'
 import {
@@ -46,10 +45,10 @@ const TEMAS: {
 }[] = [
   { id: 'operaciones', titulo: 'Operaciones', subtitulo: 'Un grafo y dos grafos', icon: <CallMergeIcon sx={{ fontSize: 34 }} />, color: '#1E2761', disponible: true },
   { id: 'algoritmos', titulo: 'Algoritmos', subtitulo: 'Ordinal, Bellman, Dijkstra, Floyd', icon: <RouteIcon sx={{ fontSize: 34 }} />, color: '#00C2A8', disponible: true },
-  { id: 'coloreado', titulo: 'Coloreado', subtitulo: 'Coloración de vértices', icon: <PaletteIcon sx={{ fontSize: 34 }} />, color: '#141A47', disponible: false },
+  { id: 'coloreado', titulo: 'Coloreado', subtitulo: 'Vértices y aristas', icon: <PaletteIcon sx={{ fontSize: 34 }} />, color: '#141A47', disponible: true },
   { id: 'matrices', titulo: 'Matrices', subtitulo: 'Adyacencia, incidencia, circuitos', icon: <GridOnIcon sx={{ fontSize: 34 }} />, color: '#6c5ce7', disponible: true },
-  { id: 'conjuntos', titulo: 'Conjuntos', subtitulo: 'Operaciones por conjuntos', icon: <JoinInnerIcon sx={{ fontSize: 34 }} />, color: '#0984e3', disponible: false },
-  { id: 'arboles', titulo: 'Árboles como grafos', subtitulo: 'Recorridos y propiedades', icon: <ParkIcon sx={{ fontSize: 34 }} />, color: '#d63031', disponible: false },
+  { id: 'conjuntos', titulo: 'Conjuntos', subtitulo: 'Dominancia, independencia y pareamiento', icon: <JoinInnerIcon sx={{ fontSize: 34 }} />, color: '#0984e3', disponible: true },
+  { id: 'arboles', titulo: 'Árboles como grafos', subtitulo: 'Centro, expansión mínima y distancia', icon: <ParkIcon sx={{ fontSize: 34 }} />, color: '#d63031', disponible: true },
 ]
 
 export const GraphThemeSelector: React.FC<Props> = ({ onSeleccionar, onVolver }) => {

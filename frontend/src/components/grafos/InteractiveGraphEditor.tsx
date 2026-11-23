@@ -3,9 +3,9 @@
  * sobre el lienzo con Cytoscape.js (antes React Flow).
  *
  * Interacciones:
- *   - Clic en zona vacía          -> crea un vértice (autonombrado A, B, C...) en esa posición.
+ *   - Clic en zona vacía          -> crea un vértice (autonombrado por letras o números) en esa posición.
  *   - Arrastrar de un nodo a otro -> crea una arista no dirigida (autonombrada e1, e2...).
- *   - Arrastrar un nodo            -> lo reposiciona (se persiste en `posiciones`).
+ *   - Arrastrar un nodo            -> lo reposiciona en modo vista.
  *   - Clic derecho sobre elemento  -> menú Renombrar / Eliminar.
  */
 import { useEffect, useRef, useState } from 'react'
@@ -18,6 +18,9 @@ import cytoscape, {
 import { Box, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import EditIcon from '@mui/icons-material/Edit'
 import PanToolAltIcon from '@mui/icons-material/PanToolAlt'
+import { conectarVertices } from './conectarVertices'
+import { NombreVertices } from './NombreVertices'
+import { siguienteNombre, type ModoNombre } from './siguienteNombre'
 import { cytoStylesheet, CANVAS_BG } from './cytoStyle'
 import {
   agregarArista,
@@ -60,15 +63,17 @@ export function InteractiveGraphEditor({
   const grafoRef = useRef(grafo)
   const posRef = useRef(posiciones)
   const modoRef = useRef(modoEdicion)
-  const dragSourceRef = useRef<string | null>(null)
+  const [modoNombre, setModoNombre] = useState<ModoNombre>('letras')
+  const modoNombreRef = useRef(modoNombre)
   const callbacksRef = useRef({ onChange, onError, onPosiciones })
 
   useEffect(() => {
     grafoRef.current = grafo
     posRef.current = posiciones
     modoRef.current = modoEdicion
+    modoNombreRef.current = modoNombre
     callbacksRef.current = { onChange, onError, onPosiciones }
-  }, [grafo, posiciones, modoEdicion, onChange, onError, onPosiciones])
+  }, [grafo, posiciones, modoEdicion, modoNombre, onChange, onError, onPosiciones])
 
   // --- Inicialización única de Cytoscape ---
   useEffect(() => {
@@ -80,6 +85,7 @@ export function InteractiveGraphEditor({
       minZoom: 0.3,
       maxZoom: 2.5,
       wheelSensitivity: 0.2,
+      autoungrabify: true,
     })
     cyRef.current = cy
 
@@ -103,7 +109,7 @@ export function InteractiveGraphEditor({
       if (!modoRef.current) return
       try {
         const g = clonarGrafo(grafoRef.current)
-        const nombre = agregarVertice(g)
+        const nombre = agregarVertice(g, siguienteNombre(g.vertices, modoNombreRef.current))
         const pos = evt.position
         callbacksRef.current.onPosiciones({ ...posRef.current, [nombre]: { x: pos.x, y: pos.y } })
         callbacksRef.current.onChange(g)
@@ -112,39 +118,13 @@ export function InteractiveGraphEditor({
       }
     })
 
-    // Arrastre nodo->nodo para crear arista: registramos nodo origen en 'grab'
-    // y comprobamos el nodo bajo el cursor al soltar ('free').
-    cy.on('grab', 'node', (evt: EventObject) => {
-      dragSourceRef.current = (evt.target as NodeSingular).id()
-    })
+    const desconectar = conectarVertices(cy, container, () => modoRef.current, crearArista)
 
-    cy.on('free', 'node', (evt: EventObject) => {
+    cy.on('dragfree', 'node', (evt: EventObject) => {
       const node = evt.target as NodeSingular
-      const origen = dragSourceRef.current
-      dragSourceRef.current = null
-      const pos = node.position()
-
-      // ¿Se soltó sobre otro nodo? -> crear arista; si no, persistir posición.
-      const destino = cy
-        .nodes()
-        .toArray()
-        .filter((n: NodeSingular) => n.id() !== node.id())
-        .find((n: NodeSingular) => {
-          const p = n.position()
-          return Math.hypot(p.x - pos.x, p.y - pos.y) < 46
-        })
-
-      if (origen && destino && modoRef.current) {
-        crearArista(origen, destino.id())
-        // Devolver el nodo a su posición original (no lo movemos al soltar sobre otro).
-        const prev = posRef.current[node.id()]
-        if (prev) node.position(prev)
-      } else {
-        callbacksRef.current.onPosiciones({ ...posRef.current, [node.id()]: { x: pos.x, y: pos.y } })
-      }
+      callbacksRef.current.onPosiciones({ ...posRef.current, [node.id()]: { ...node.position() } })
     })
 
-    // Menú contextual (clic derecho) sobre nodo o arista.
     cy.on('cxttap', 'node', (evt: EventObject) => {
       evt.preventDefault?.()
       const oe = evt.originalEvent as MouseEvent
@@ -162,10 +142,15 @@ export function InteractiveGraphEditor({
 
     return () => {
       resize?.disconnect()
+      desconectar()
       cy.destroy()
       cyRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    cyRef.current?.autoungrabify(modoEdicion)
+  }, [modoEdicion])
 
   // --- Reconciliar el modelo -> elementos de Cytoscape ---
   useEffect(() => {
@@ -305,6 +290,8 @@ export function InteractiveGraphEditor({
           cursor: modoEdicion ? 'crosshair' : 'default',
         }}
       />
+
+      <NombreVertices modo={modoNombre} onChange={setModoNombre} />
 
       {/* Botón de modo edición/vista */}
       <Tooltip

@@ -48,7 +48,6 @@ import {
   dijkstra,
   floyd,
   funcionOrdinal,
-  siguienteVerticeDir,
   type AristaDir,
   type GrafoDir,
 } from '../../algorithms/grafosAlgoritmos'
@@ -79,10 +78,6 @@ function aGrafoDir(g: EditorGrafo, conPeso: boolean): GrafoDir {
       peso: conPeso ? (a.peso ?? 1) : 1,
     })),
   }
-}
-
-function siguienteVerticeNombre(vertices: string[]): string {
-  return siguienteVerticeDir({ vertices, aristas: [] })
 }
 
 function siguienteAristaId(aristas: EditorArista[]): string {
@@ -116,7 +111,6 @@ function EditorGrafoDir({ grafo, posiciones, onChange, onPosiciones, onError, co
       dirigido
       ponderado={conPeso}
       pesoMinimo={pesoMinimo}
-      siguienteVertice={siguienteVerticeNombre}
       siguienteArista={siguienteAristaId}
       height={360}
     />

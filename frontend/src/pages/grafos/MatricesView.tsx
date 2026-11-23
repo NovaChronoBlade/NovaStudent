@@ -65,22 +65,6 @@ import {
 
 type Mensaje = { tipo: 'success' | 'warning' | 'error' | 'info'; texto: string } | null
 
-/**
- * Genera el siguiente nombre de vértice disponible: A, B, C, ..., Z, A1, B1, ...
- */
-function siguienteVertice(vertices: string[]): string {
-  const usados = new Set(vertices)
-  let ciclo = 0
-  for (;;) {
-    for (let i = 0; i < 26; i += 1) {
-      const letra = String.fromCharCode(65 + i)
-      const nombre = ciclo === 0 ? letra : `${letra}${ciclo}`
-      if (!usados.has(nombre)) return nombre
-    }
-    ciclo += 1
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Notación de conjuntos G = (S, A)
 // ---------------------------------------------------------------------------
@@ -303,7 +287,6 @@ function ConPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
               onPosiciones={setPosiciones}
               dirigido={dirigido}
               ponderado
-              siguienteVertice={siguienteVertice}
               siguienteArista={(aristas) => siguienteEtiqueta(aristas.map((a) => a.id))}
               height={380}
             />
@@ -554,7 +537,6 @@ function SinPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
               onPosiciones={setPosiciones}
               dirigido={dirigido}
               ponderado={false}
-              siguienteVertice={siguienteVertice}
               siguienteArista={(aristas) => siguienteEtiqueta(aristas.map((a) => a.id))}
               height={380}
             />

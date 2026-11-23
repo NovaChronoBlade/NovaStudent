@@ -6,7 +6,7 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import RestartAltIcon from '@mui/icons-material/RestartAlt'
 import { GraphCanvas } from '../../components/grafos/GraphCanvas'
 import { InteractiveDirectedGraphEditor, type EditorArista, type EditorGrafo, type Posiciones } from '../../components/grafos/InteractiveDirectedGraphEditor'
-import { siguienteNombreArista, siguienteNombreVertice } from '../../algorithms/grafosOperaciones'
+import { siguienteNombreArista } from '../../algorithms/grafosOperaciones'
 import { centroArbol, colorearGrafo, distanciaArboles, expansionMinima, pesoTotal } from '../../algorithms/grafosAnalisis'
 
 const MODOS = {
@@ -175,7 +175,6 @@ function EspacioAnalisis({ modo }: { modo: Modo }) {
                   setError('')
                 }}
                 onError={setError}
-                siguienteVertice={vertices => siguienteNombreVertice({ vertices, aristas: [] })}
                 siguienteArista={aristas => siguienteNombreArista(grafoCanvas({ vertices: [], aristas }))}
                 ponderado={ponderado}
               />

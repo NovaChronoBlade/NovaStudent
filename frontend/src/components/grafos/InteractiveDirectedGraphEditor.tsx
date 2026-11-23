@@ -9,7 +9,7 @@
  * Interacciones (estándar de la app):
  *   - Clic en zona vacía       -> crea un vértice (autonombrado) en esa posición.
  *   - Arrastrar de un nodo a otro -> crea una arista (pide peso si es ponderado).
- *   - Arrastrar un nodo         -> lo reposiciona (se persiste en `posiciones`).
+ *   - Arrastrar un nodo         -> lo reposiciona en modo vista.
  *   - Clic derecho sobre nodo/arista -> menú Renombrar / Editar peso / Eliminar.
  *
  * Las props y el modelo (`EditorGrafo`, `EditorArista`, `Posiciones`) se
@@ -25,6 +25,9 @@ import cytoscape, {
 import { Box, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import EditIcon from '@mui/icons-material/Edit'
 import PanToolAltIcon from '@mui/icons-material/PanToolAlt'
+import { conectarVertices } from './conectarVertices'
+import { NombreVertices } from './NombreVertices'
+import { siguienteNombre, type ModoNombre } from './siguienteNombre'
 import { cytoStylesheet, CANVAS_BG } from './cytoStyle'
 
 // ---------------------------------------------------------------------------
@@ -53,7 +56,6 @@ interface Props {
   dirigido?: boolean
   ponderado?: boolean
   pesoMinimo?: number
-  siguienteVertice: (vertices: string[]) => string
   siguienteArista: (aristas: EditorArista[]) => string
   height?: number
 }
@@ -76,7 +78,6 @@ export function InteractiveDirectedGraphEditor({
   dirigido = false,
   ponderado = false,
   pesoMinimo = Number.MIN_VALUE,
-  siguienteVertice,
   siguienteArista,
   height = 380,
 }: Props) {
@@ -93,13 +94,15 @@ export function InteractiveDirectedGraphEditor({
   const modoRef = useRef(modoEdicion)
   const dirigidoRef = useRef(dirigido)
   const ponderadoRef = useRef(ponderado)
-  const dragSourceRef = useRef<string | null>(null)
+  const [modoNombre, setModoNombre] = useState<ModoNombre>('letras')
+  const modoNombreRef = useRef(modoNombre)
   const crearAristaRef = useRef<(u: string, v: string) => void>(() => {})
 
   useEffect(() => {
     grafoRef.current = grafo
     posRef.current = posiciones
     modoRef.current = modoEdicion
+    modoNombreRef.current = modoNombre
     dirigidoRef.current = dirigido
     ponderadoRef.current = ponderado
   })
@@ -129,6 +132,7 @@ export function InteractiveDirectedGraphEditor({
       minZoom: 0.3,
       maxZoom: 2.5,
       wheelSensitivity: 0.2,
+      autoungrabify: true,
     })
     cyRef.current = cy
 
@@ -139,8 +143,7 @@ export function InteractiveDirectedGraphEditor({
       if (!modoRef.current) return
       const g = grafoRef.current
       try {
-        const nombre = siguienteVertice(g.vertices)
-        if (g.vertices.includes(nombre)) throw new Error('El vértice ya existe.')
+        const nombre = siguienteNombre(g.vertices, modoNombreRef.current)
         const pos = evt.position
         onPosiciones({ ...posRef.current, [nombre]: { x: pos.x, y: pos.y } })
         onChange({ vertices: [...g.vertices, nombre], aristas: g.aristas })
@@ -149,39 +152,13 @@ export function InteractiveDirectedGraphEditor({
       }
     })
 
-    // Arrastre nodo->nodo para crear arista: registramos nodo origen en mousedown
-    // y comprobamos el nodo bajo el cursor al soltar.
-    cy.on('grab', 'node', (evt: EventObject) => {
-      dragSourceRef.current = (evt.target as NodeSingular).id()
-    })
+    const desconectar = conectarVertices(cy, container, () => modoRef.current, (u, v) => crearAristaRef.current(u, v))
 
-    cy.on('free', 'node', (evt: EventObject) => {
+    cy.on('dragfree', 'node', (evt: EventObject) => {
       const node = evt.target as NodeSingular
-      const origen = dragSourceRef.current
-      dragSourceRef.current = null
-      const pos = node.position()
-
-      // ¿Se soltó sobre otro nodo? -> crear arista; si no, persistir posición.
-      const destino = cy
-        .nodes()
-        .toArray()
-        .filter((n: NodeSingular) => n.id() !== node.id())
-        .find((n: NodeSingular) => {
-          const p = n.position()
-          return Math.hypot(p.x - pos.x, p.y - pos.y) < 46
-        })
-
-      if (origen && destino && modoRef.current) {
-        crearAristaRef.current(origen, destino.id())
-        // Devolver el nodo a su posición original (no lo movemos al soltar sobre otro).
-        const prev = posRef.current[node.id()]
-        if (prev) node.position(prev)
-      } else {
-        onPosiciones({ ...posRef.current, [node.id()]: { x: pos.x, y: pos.y } })
-      }
+      onPosiciones({ ...posRef.current, [node.id()]: { ...node.position() } })
     })
 
-    // Menú contextual (clic derecho) sobre nodo o arista.
     cy.on('cxttap', 'node', (evt: EventObject) => {
       evt.preventDefault?.()
       const oe = evt.originalEvent as MouseEvent
@@ -198,6 +175,7 @@ export function InteractiveDirectedGraphEditor({
 
     return () => {
       resize?.disconnect()
+      desconectar()
       cy.destroy()
       cyRef.current = null
     }
@@ -242,6 +220,10 @@ export function InteractiveDirectedGraphEditor({
     if (!cy) return
     cy.style(cytoStylesheet(dirigido))
   }, [dirigido])
+
+  useEffect(() => {
+    cyRef.current?.autoungrabify(modoEdicion)
+  }, [modoEdicion])
 
   // --- Reconciliar el modelo -> elementos de Cytoscape ---
   useEffect(() => {
@@ -382,6 +364,8 @@ export function InteractiveDirectedGraphEditor({
 
       {/* Lienzo de Cytoscape */}
       <Box ref={containerRef} sx={{ width: '100%', height: '100%' }} />
+
+      <NombreVertices modo={modoNombre} onChange={setModoNombre} />
 
       {/* Botón de modo edición/vista */}
       <Tooltip

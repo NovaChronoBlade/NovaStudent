@@ -36,13 +36,14 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TextField,
   Typography,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import RestartAltIcon from '@mui/icons-material/RestartAlt'
 import { GraphCanvas } from '../../components/grafos/GraphCanvas'
-import { type Grafo } from '../../algorithms/grafosOperaciones'
+import { aGrafoOperaciones } from '../../algorithms/grafosPersistencia'
 import {
   InteractiveDirectedGraphEditor,
   type EditorGrafo,
@@ -115,7 +116,13 @@ function NotacionBox({
 // ---------------------------------------------------------------------------
 // Tabla para renderizar una MatrizResultado
 // ---------------------------------------------------------------------------
-function MatrizTabla({ matriz }: { matriz: MatrizResultado }) {
+type CeldaMatriz = { fila: number; columna: number }
+
+function MatrizTabla({ matriz, seleccion, onSeleccionar }: {
+  matriz: MatrizResultado
+  seleccion?: CeldaMatriz
+  onSeleccionar?: (celda: CeldaMatriz) => void
+}) {
   return (
     <Box sx={{ mb: 2.5 }}>
       <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: 'primary.main' }}>
@@ -156,9 +163,20 @@ function MatrizTabla({ matriz }: { matriz: MatrizResultado }) {
                   <TableCell
                     key={`${i}-${j}`}
                     align="center"
-                    sx={{ fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap' }}
+                    sx={{ fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap', p: onSeleccionar ? 0.25 : undefined }}
                   >
-                    {celda}
+                    {onSeleccionar ? (
+                      <Button
+                        size="small"
+                        aria-label={`${matriz.filas[i]}, ${matriz.columnas[j]}: ${celda}`}
+                        aria-pressed={seleccion?.fila === i && seleccion.columna === j}
+                        variant={seleccion?.fila === i && seleccion.columna === j ? 'contained' : 'text'}
+                        onClick={() => onSeleccionar({ fila: i, columna: j })}
+                        sx={{ minWidth: 36, fontFamily: 'inherit', textTransform: 'none' }}
+                      >
+                        {celda}
+                      </Button>
+                    ) : celda}
                   </TableCell>
                 ))}
               </TableRow>
@@ -167,6 +185,85 @@ function MatrizTabla({ matriz }: { matriz: MatrizResultado }) {
         </Table>
       </TableContainer>
     </Box>
+  )
+}
+
+function ResultadoMatrices({ resultado, grafo, posiciones, dirigido, tipo }: {
+  resultado: SalidaMatriz
+  grafo: EditorGrafo
+  posiciones: Posiciones
+  dirigido: boolean
+  tipo: 'incidencia' | 'distancias' | 'otros'
+}) {
+  const [indice, setIndice] = useState(0)
+  const [consulta, setConsulta] = useState<{ matriz: MatrizResultado; celda: CeldaMatriz }>()
+  const { matrices, resumen, resaltarAristas } = resultado
+  const matriz = matrices[indice] ?? matrices[0]
+  const seleccion = consulta?.matriz === matriz ? consulta?.celda : undefined
+  const consultable = tipo !== 'otros'
+  const aristas = new Map(resaltarAristas?.map(id => [id, '#0B8043']))
+  const vertices = new Map<string, string>()
+  let detalle: string | undefined
+
+  if (matriz && seleccion) {
+    const fila = matriz.filas[seleccion.fila]
+    const columna = matriz.columnas[seleccion.columna]
+    const valor = matriz.celdas[seleccion.fila][seleccion.columna]
+    if (tipo === 'incidencia') {
+      const [vertice, arista] = indice === 0 ? [fila, columna] : [columna, fila]
+      vertices.set(vertice, '#0B8043')
+      aristas.set(arista, '#0B8043')
+      detalle = `Vértice ${vertice} · Arista ${arista} · Incidencia ${valor}`
+    } else {
+      const destino = columna.slice(2)
+      vertices.set(fila, '#0B8043')
+      vertices.set(destino, '#0B8043')
+      const distancia = fila === destino ? '0' : valor
+      detalle = `${fila} → ${destino} · Distancia ${distancia}`
+    }
+  }
+
+  return (
+    <Stack spacing={1.5}>
+      {resumen.length > 0 && (
+        <Box component="details" open={resumen.length <= 5}>
+          <Box component="summary" sx={{ cursor: 'pointer', fontWeight: 700 }}>Resumen</Box>
+          <Box component="ul" sx={{ my: 1, pl: 3, maxHeight: 180, overflow: 'auto' }}>
+            {resumen.map((item, i) => <Typography component="li" variant="body2" key={i}>{item}</Typography>)}
+          </Box>
+        </Box>
+      )}
+      {matrices.length > 1 && (
+        <TextField
+          select size="small" label="Matriz" value={indice}
+          onChange={e => {
+            setIndice(Number(e.target.value))
+            setConsulta(undefined)
+          }}
+        >
+          {matrices.map((m, i) => <MenuItem key={m.titulo} value={i}>{m.titulo}</MenuItem>)}
+        </TextField>
+      )}
+      {detalle && <Typography variant="body2" aria-live="polite">{detalle}</Typography>}
+      {(consultable || aristas.size > 0) && (
+        <GraphCanvas
+          grafo={aGrafoOperaciones(grafo)}
+          posiciones={posiciones}
+          dirigido={dirigido}
+          height={240}
+          coloresVertices={vertices}
+          coloresAristas={aristas}
+          etiquetasAristas={tipo === 'incidencia' ? undefined : new Map(grafo.aristas.map(a => [a.id, `${a.id} (${a.peso ?? 1})${aristas.has(a.id) ? ' ★' : ''}`]))}
+        />
+      )}
+      {matriz && (
+        <MatrizTabla
+          matriz={matriz}
+          seleccion={seleccion}
+          onSeleccionar={consultable ? celda => setConsulta({ matriz, celda }) : undefined}
+        />
+      )}
+    </Stack>
   )
 }
 
@@ -233,18 +330,6 @@ function ConPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
   }, [grafo, dirigido])
 
   const notacion = useMemo(() => notacionPeso(grafoPeso), [grafoPeso])
-
-  const grafoCanvasResultado: Grafo = useMemo(() => {
-    const aristasResaltadas = new Set(resultado?.resaltarAristas ?? [])
-    return {
-      vertices: grafo.vertices,
-      aristas: grafo.aristas.map((a) => ({
-        nombre: `${a.id} (${a.peso ?? 1})${aristasResaltadas.has(a.id) ? ' ★' : ''}`,
-        inicio: a.inicio,
-        fin: a.fin,
-      })),
-    }
-  }, [grafo, resultado])
 
   const calcular = () => {
     try {
@@ -386,51 +471,7 @@ function ConPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
             </Typography>
 
             {resultado ? (
-              <Box>
-                {resultado.resumen.length > 0 && (
-                  <Box sx={{ mb: 2.5 }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: 'primary.main' }}>
-                      Resumen
-                    </Typography>
-                    <Box
-                      component="ul"
-                      sx={{
-                        m: 0,
-                        pl: 2.5,
-                        bgcolor: 'background.default',
-                        border: '1px solid',
-                        borderColor: 'divider',
-                        borderRadius: 2,
-                        p: 1.5,
-                      }}
-                    >
-                      {resultado.resumen.map((item, idx) => (
-                        <Typography
-                          component="li"
-                          variant="body2"
-                          key={idx}
-                          sx={{ fontFamily: 'var(--font-mono)', mb: 0.5 }}
-                        >
-                          {item}
-                        </Typography>
-                      ))}
-                    </Box>
-                  </Box>
-                )}
-
-                {resultado.resaltarAristas && resultado.resaltarAristas.length > 0 && (
-                  <Box sx={{ mb: 2.5 }}>
-                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block', mb: 0.5 }}>
-                      ARISTAS RESALTADAS (★)
-                    </Typography>
-                    <GraphCanvas grafo={grafoCanvasResultado} posiciones={posiciones} dirigido={dirigido} height={240} vacioLabel="" />
-                  </Box>
-                )}
-
-                {resultado.matrices.map((matriz, idx) => (
-                  <MatrizTabla key={`${matriz.titulo}-${idx}`} matriz={matriz} />
-                ))}
-              </Box>
+              <ResultadoMatrices resultado={resultado} grafo={grafo} posiciones={posiciones} dirigido={dirigido} tipo={modo === 'distancias' ? 'distancias' : 'otros'} />
             ) : (
               <Typography variant="body2" color="text.secondary">
                 Configure el grafo y pulse «Calcular» para obtener las matrices y propiedades métricas.
@@ -618,42 +659,7 @@ function SinPesoPanel({ onMensaje }: { onMensaje: (m: Mensaje) => void }) {
             </Typography>
 
             {resultado ? (
-              <Box>
-                {resultado.resumen.length > 0 && (
-                  <Box sx={{ mb: 2.5 }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: 'primary.main' }}>
-                      Resumen
-                    </Typography>
-                    <Box
-                      component="ul"
-                      sx={{
-                        m: 0,
-                        pl: 2.5,
-                        bgcolor: 'background.default',
-                        border: '1px solid',
-                        borderColor: 'divider',
-                        borderRadius: 2,
-                        p: 1.5,
-                      }}
-                    >
-                      {resultado.resumen.map((item, idx) => (
-                        <Typography
-                          component="li"
-                          variant="body2"
-                          key={idx}
-                          sx={{ fontFamily: 'var(--font-mono)', mb: 0.5 }}
-                        >
-                          {item}
-                        </Typography>
-                      ))}
-                    </Box>
-                  </Box>
-                )}
-
-                {resultado.matrices.map((matriz, idx) => (
-                  <MatrizTabla key={`${matriz.titulo}-${idx}`} matriz={matriz} />
-                ))}
-              </Box>
+              <ResultadoMatrices resultado={resultado} grafo={grafo} posiciones={posiciones} dirigido={dirigido} tipo="incidencia" />
             ) : (
               <Typography variant="body2" color="text.secondary">
                 Configure el grafo y pulse «Calcular» para obtener las matrices.

@@ -126,6 +126,7 @@ function EspacioAnalisis({ modo }: { modo: Modo }) {
   const resultado = calculo?.modo === modo ? calculo.resultado : undefined
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
+  const coloreado = modo === 'vertices' || modo === 'aristas'
   const doble = modo === 'distancia'
   const ponderado = modo === 'expansion' || doble
 
@@ -159,60 +160,73 @@ function EspacioAnalisis({ modo }: { modo: Modo }) {
   }
 
   return (
-    <Stack spacing={2}>
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: doble ? 'repeat(2, minmax(0, 1fr))' : '1fr' } }}>
-        {grafos.slice(0, doble ? 2 : 1).map((grafo, i) => (
-          <Card key={i}>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>{doble ? `Árbol T${i + 1}` : 'Grafo de entrada'}</Typography>
-              <InteractiveDirectedGraphEditor
-                grafo={grafo}
-                posiciones={posiciones[i]}
-                onPosiciones={p => setPosiciones(prev => prev.map((actual, j) => i === j ? p : actual))}
-                onChange={g => {
-                  setGrafos(prev => prev.map((actual, j) => i === j ? g : actual))
-                  setResultado(undefined)
-                  setError('')
-                }}
-                onError={setError}
-                siguienteArista={aristas => siguienteNombreArista(grafoCanvas({ vertices: [], aristas }))}
-                ponderado={ponderado}
-              />
-            </CardContent>
-          </Card>
-        ))}
-      </Box>
-      <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
-        <Button variant="contained" startIcon={<PlayArrowIcon />} onClick={calcular}>Calcular</Button>
-        <Button variant="outlined" startIcon={<RestartAltIcon />} onClick={() => {
-          setGrafos([VACIO, VACIO])
-          setPosiciones([{}, {}])
-          setResultado(undefined)
-          setError('')
-        }}>Limpiar</Button>
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: coloreado ? 'minmax(0, 7fr) minmax(0, 5fr)' : 'minmax(0, 1fr)' },
+        gap: 2,
+        alignItems: 'start',
+      }}
+    >
+      <Stack spacing={2}>
+        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: doble ? 'repeat(2, minmax(0, 1fr))' : '1fr' } }}>
+          {grafos.slice(0, doble ? 2 : 1).map((grafo, i) => (
+            <Card key={i}>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>{doble ? `Árbol T${i + 1}` : 'Grafo de entrada'}</Typography>
+                <InteractiveDirectedGraphEditor
+                  grafo={grafo}
+                  posiciones={posiciones[i]}
+                  onPosiciones={p => setPosiciones(prev => prev.map((actual, j) => i === j ? p : actual))}
+                  onChange={g => {
+                    setGrafos(prev => prev.map((actual, j) => i === j ? g : actual))
+                    setResultado(undefined)
+                    setError('')
+                  }}
+                  onError={setError}
+                  siguienteArista={aristas => siguienteNombreArista(grafoCanvas({ vertices: [], aristas }))}
+                  ponderado={ponderado}
+                />
+              </CardContent>
+            </Card>
+          ))}
+        </Box>
+        <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
+          <Button variant="contained" startIcon={<PlayArrowIcon />} onClick={calcular}>Calcular</Button>
+          <Button variant="outlined" startIcon={<RestartAltIcon />} onClick={() => {
+            setGrafos([VACIO, VACIO])
+            setPosiciones([{}, {}])
+            setResultado(undefined)
+            setError('')
+          }}>Limpiar</Button>
+        </Stack>
+        <ArchivosGrafo
+          origen={`grafos-${modo}`}
+          entradas={grafos.slice(0, doble ? 2 : 1).map((grafo, i) => ({ grafo, posiciones: posiciones[i], dirigido: false, ponderado }))}
+          destino={{ dirigido: false, ponderado, requiereArbol: doble || modo === 'centro' }}
+          nombres={doble ? ['T1', 'T2'] : undefined}
+          onCargar={(entradas, indice) => {
+            setGrafos(prev => prev.map((grafo, i) => entradas[i - indice]?.grafo ?? grafo))
+            setPosiciones(prev => prev.map((p, i) => entradas[i - indice]?.posiciones ?? p))
+            setResultado(undefined)
+            setError('')
+          }}
+        />
+        {error && <Alert severity="error">{error}</Alert>}
       </Stack>
-      <ArchivosGrafo
-        origen={`grafos-${modo}`}
-        entradas={grafos.slice(0, doble ? 2 : 1).map((grafo, i) => ({ grafo, posiciones: posiciones[i], dirigido: false, ponderado }))}
-        destino={{ dirigido: false, ponderado, requiereArbol: doble || modo === 'centro' }}
-        nombres={doble ? ['T1', 'T2'] : undefined}
-        onCargar={(entradas, indice) => {
-          setGrafos(prev => prev.map((grafo, i) => entradas[i - indice]?.grafo ?? grafo))
-          setPosiciones(prev => prev.map((p, i) => entradas[i - indice]?.posiciones ?? p))
-          setResultado(undefined)
-          setError('')
-        }}
-      />
-      {error && <Alert severity="error">{error}</Alert>}
-      {resultado && (
+      {(coloreado || resultado) && (
         <Card>
           <CardContent>
             <Typography variant="h6" gutterBottom>Resultado</Typography>
-            <ResultadoAnalisis key={revision} resultado={resultado} grafo={grafos[0]} posiciones={posiciones[0]} modo={modo} />
+            {resultado ? (
+              <ResultadoAnalisis key={revision} resultado={resultado} grafo={grafos[0]} posiciones={posiciones[0]} modo={modo} />
+            ) : (
+              <Typography variant="body2" color="text.secondary">Pulsa ?Calcular? para ver el coloreado.</Typography>
+            )}
           </CardContent>
         </Card>
       )}
-    </Stack>
+    </Box>
   )
 }
 

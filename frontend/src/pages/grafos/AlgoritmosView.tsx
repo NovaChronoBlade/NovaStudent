@@ -14,6 +14,9 @@
 import ArchivosGrafo from '../../components/grafos/ArchivosGrafo'
 import React, { useMemo, useState } from 'react'
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Alert,
   Box,
   Button,
@@ -32,11 +35,15 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TextField,
   Typography,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import RestartAltIcon from '@mui/icons-material/RestartAlt'
+import { GraphCanvas } from '../../components/grafos/GraphCanvas'
+import { aGrafoOperaciones } from '../../algorithms/grafosPersistencia'
 import {
   InteractiveDirectedGraphEditor,
   type EditorArista,
@@ -50,6 +57,7 @@ import {
   funcionOrdinal,
   type AristaDir,
   type GrafoDir,
+  type ResultadoFloyd,
 } from '../../algorithms/grafosAlgoritmos'
 
 type Mensaje = { tipo: 'success' | 'warning' | 'error' | 'info'; texto: string } | null
@@ -126,7 +134,7 @@ function MatrizTabla({ titulo, filas, columnas, celdas }: { titulo: string; fila
       <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
         {titulo}
       </Typography>
-      <TableContainer component={Box} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, mt: 0.5 }}>
+      <TableContainer component={Box} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, mt: 0.5, maxHeight: 300 }}>
         <Table size="small">
           <TableHead>
             <TableRow>
@@ -170,10 +178,17 @@ type ResultadoDatos =
   | { tipo: 'vacio' }
   | { tipo: 'error'; severidad: 'warning' | 'error'; mensaje: string }
   | { tipo: 'ordinal'; avisos: string[]; matrices: MatrizData[] }
-  | { tipo: 'floyd'; avisos: string[]; matrices: MatrizData[] }
+  | { tipo: 'floyd'; resultado: ResultadoFloyd }
   | { tipo: 'camino'; fuente: string; destino: string; matrices: MatrizData[]; camino: string; costo: number | null }
 
-function ResultadoAlgoritmo({ alg, grafo, fuente, destino }: { alg: Algoritmo; grafo: GrafoDir; fuente: string; destino: string }) {
+function ResultadoAlgoritmo({ alg, grafo, fuente, destino, entrada, posiciones }: {
+  alg: Algoritmo
+  grafo: GrafoDir
+  fuente: string
+  destino: string
+  entrada: EditorGrafo
+  posiciones: Posiciones
+}) {
   // Se computa un DESCRIPTOR de datos (no JSX) dentro del try/catch, y la vista
   // se construye fuera: así los errores de cálculo se capturan de verdad y se
   // respeta la regla react-hooks/error-boundaries.
@@ -203,7 +218,12 @@ function ResultadoAlgoritmo({ alg, grafo, fuente, destino }: { alg: Algoritmo; g
           fuente: r.fuente,
           destino: r.destino,
           matrices: [
-            { titulo: 'Distancia mínima λ desde la fuente', filas: ['λ'], columnas: grafo.vertices, celdas: [grafo.vertices.map((v) => fmt(r.dist[v]))] },
+            {
+              titulo: 'Distancias por pasada',
+              filas: r.pasos.map((_, i) => i ? `Pasada ${i}` : 'Inicial'),
+              columnas: grafo.vertices,
+              celdas: r.pasos.map(paso => grafo.vertices.map(v => fmt(paso[v]))),
+            },
           ],
           camino: r.camino ? r.camino.nodos.join(' → ') : 'inalcanzable',
           costo: r.camino && Number.isFinite(r.dist[r.destino]) ? r.dist[r.destino] : null,
@@ -216,6 +236,12 @@ function ResultadoAlgoritmo({ alg, grafo, fuente, destino }: { alg: Algoritmo; g
           fuente: r.fuente,
           destino: r.destino,
           matrices: [
+            {
+              titulo: 'Historial de etiquetas temporales',
+              filas: grafo.vertices,
+              columnas: ['[distancia, predecesor]'],
+              celdas: grafo.vertices.map(v => [r.etiquetas[v].map(e => `[${e.valor}, ${e.desde}]`).join(' → ') || '—']),
+            },
             {
               titulo: 'Etiqueta definitiva [distancia, predecesor]',
               filas: ['Etiqueta'],
@@ -233,17 +259,7 @@ function ResultadoAlgoritmo({ alg, grafo, fuente, destino }: { alg: Algoritmo; g
           costo: r.camino && Number.isFinite(r.dist[r.destino]) ? r.dist[r.destino] : null,
         }
       }
-      const r = floyd(grafo)
-      return {
-        tipo: 'floyd',
-        avisos: [],
-        matrices: r.pasos.map((p) => ({
-          titulo: p.nombre,
-          filas: r.ids,
-          columnas: r.ids,
-          celdas: p.valores.map((fila) => fila.map(fmt)),
-        })),
-      }
+      return { tipo: 'floyd', resultado: floyd(grafo) }
     } catch (e) {
       return { tipo: 'error', severidad: 'warning', mensaje: (e as Error).message }
     }
@@ -259,6 +275,9 @@ function ResultadoAlgoritmo({ alg, grafo, fuente, destino }: { alg: Algoritmo; g
   if (datos.tipo === 'error') {
     return <Alert severity={datos.severidad}>{datos.mensaje}</Alert>
   }
+  if (datos.tipo === 'floyd') {
+    return <ConsultaFloyd resultado={datos.resultado} entrada={entrada} posiciones={posiciones} />
+  }
 
   return (
     <Box>
@@ -273,16 +292,79 @@ function ResultadoAlgoritmo({ alg, grafo, fuente, destino }: { alg: Algoritmo; g
           Fuente <b>{datos.fuente}</b> → destino <b>{datos.destino}</b>
         </Typography>
       )}
-      {datos.matrices.map((m) => (
-        <MatrizTabla key={m.titulo} titulo={m.titulo} filas={m.filas} columnas={m.columnas} celdas={m.celdas} />
-      ))}
       {datos.tipo === 'camino' && (
         <Typography variant="body2">
           Camino mínimo: <b>{datos.camino}</b>
           {datos.costo !== null ? `  (costo ${datos.costo})` : ''}
         </Typography>
       )}
+      {datos.tipo === 'camino' ? (
+        <Accordion sx={{ mt: 2 }}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon />}>Paso a paso</AccordionSummary>
+          <AccordionDetails>
+            {datos.matrices.map(m => <MatrizTabla key={m.titulo} {...m} />)}
+          </AccordionDetails>
+        </Accordion>
+      ) : datos.matrices.map(m => <MatrizTabla key={m.titulo} {...m} />)}
     </Box>
+  )
+}
+
+function ConsultaFloyd({ resultado, entrada, posiciones }: {
+  resultado: ResultadoFloyd
+  entrada: EditorGrafo
+  posiciones: Posiciones
+}) {
+  const { ids, pasos, dist, camino } = resultado
+  const [origen, setOrigen] = useState(ids[0])
+  const [destino, setDestino] = useState(ids[ids.length - 1])
+  const [indicePaso, setIndicePaso] = useState(pasos.length - 1)
+  const paso = pasos[indicePaso]
+  const ruta = camino(origen, destino)
+  const distancia = dist[ids.indexOf(origen)][ids.indexOf(destino)]
+  const aristasRuta = ruta?.slice(1).flatMap((fin, i) => {
+    const arista = entrada.aristas.reduce<EditorArista | undefined>((mejor, arista) => {
+      if (arista.inicio !== ruta[i] || arista.fin !== fin) return mejor
+      return !mejor || (arista.peso ?? 1) < (mejor.peso ?? 1) ? arista : mejor
+    }, undefined)
+    return arista ? [[arista.id, '#0B8043'] as const] : []
+  })
+
+  return (
+    <Stack spacing={1.5}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+        <TextField select fullWidth size="small" label="Origen" value={origen} onChange={e => setOrigen(e.target.value)}>
+          {ids.map(id => <MenuItem key={id} value={id}>{id}</MenuItem>)}
+        </TextField>
+        <TextField select fullWidth size="small" label="Destino" value={destino} onChange={e => setDestino(e.target.value)}>
+          {ids.map(id => <MenuItem key={id} value={id}>{id}</MenuItem>)}
+        </TextField>
+      </Stack>
+      <Typography variant="body2" aria-live="polite">
+        {ruta ? <>Distancia mínima <b>{fmt(distancia)}</b> · {ruta.join(' → ')}</> : 'No existe un camino entre los vértices seleccionados.'}
+      </Typography>
+      <GraphCanvas
+        grafo={aGrafoOperaciones(entrada)}
+        posiciones={posiciones}
+        dirigido
+        height={240}
+        coloresVertices={new Map(ruta?.map(id => [id, '#0B8043']))}
+        coloresAristas={new Map(aristasRuta)}
+        etiquetasAristas={new Map(entrada.aristas.map(arista => [arista.id, String(arista.peso ?? 1)]))}
+      />
+      <Accordion>
+        <AccordionSummary expandIcon={<ExpandMoreIcon />}>Matrices por paso</AccordionSummary>
+        <AccordionDetails>
+          <TextField
+            select fullWidth size="small" label="Paso de Floyd" value={indicePaso}
+            onChange={e => setIndicePaso(Number(e.target.value))} sx={{ mb: 1 }}
+          >
+            {pasos.map((p, i) => <MenuItem key={p.nombre} value={i}>{p.nombre}{i === pasos.length - 1 ? ' (final)' : ''}</MenuItem>)}
+          </TextField>
+          <MatrizTabla titulo={paso.nombre} filas={ids} columnas={ids} celdas={paso.valores.map(fila => fila.map(fmt))} />
+        </AccordionDetails>
+      </Accordion>
+    </Stack>
   )
 }
 
@@ -403,7 +485,7 @@ function PanelAlgoritmo({ alg, onMensaje }: { alg: Algoritmo; onMensaje: (m: Men
               Resultado
             </Typography>
             {aplicado ? (
-              <ResultadoAlgoritmo alg={alg} grafo={aplicado.grafo} fuente={aplicado.fuente} destino={aplicado.destino} />
+              <ResultadoAlgoritmo alg={alg} grafo={aplicado.grafo} fuente={aplicado.fuente} destino={aplicado.destino} entrada={grafo} posiciones={posiciones} />
             ) : (
               <Typography variant="body2" color="text.secondary">
                 Pulse «Aplicar algoritmo» para ver el resultado.

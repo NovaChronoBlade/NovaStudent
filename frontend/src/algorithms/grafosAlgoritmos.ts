@@ -254,6 +254,7 @@ export interface ResultadoBellman {
   /** Nodos y aristas del camino fuente -> destino (null si inalcanzable). */
   camino: { nodos: string[]; aristas: Array<{ inicio: string; fin: string }> } | null
   tieneCicloNegativo: boolean
+  pasos: Array<Record<string, number>>
 }
 
 /**
@@ -271,6 +272,7 @@ export function bellman(g: GrafoDir, fuente?: string, destino?: string): Resulta
     pred[v] = null
   })
   dist[f] = 0
+  const pasos = [{ ...dist }]
 
   for (let iter = 0; iter < g.vertices.length - 1; iter += 1) {
     let cambio = false
@@ -283,6 +285,7 @@ export function bellman(g: GrafoDir, fuente?: string, destino?: string): Resulta
         cambio = true
       }
     }
+    pasos.push({ ...dist })
     if (!cambio) break
   }
 
@@ -295,7 +298,7 @@ export function bellman(g: GrafoDir, fuente?: string, destino?: string): Resulta
   }
 
   const camino = tieneCicloNegativo ? null : reconstruirCamino(pred, f, d)
-  return { fuente: f, destino: d, ordinal: ord, dist, pred, camino, tieneCicloNegativo }
+  return { fuente: f, destino: d, ordinal: ord, dist, pred, camino, tieneCicloNegativo, pasos }
 }
 
 // ---------------------------------------------------------------------------
